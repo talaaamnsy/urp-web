@@ -4794,11 +4794,17 @@ function bindWalletCardEvents(root) {
           }
           if (typeof fetch === 'function') {
             await Promise.all([
-              fetch('./urp.html', { cache: 'reload' }).catch(() => {}),
-              fetch('./src/css/app.css', { cache: 'reload' }).catch(() => {}),
-              fetch('./src/js/main.js', { cache: 'reload' }).catch(() => {}),
-              fetch('./src/js/ui/settingsView.js', { cache: 'reload' }).catch(() => {})
-            ]);
+              './urp.html',
+              './src/css/tokens.css',
+              './src/css/app.css',
+              './src/js/main.js',
+              './src/js/ui/settingsView.js',
+              './src/js/ui/homeView.js',
+              './src/js/ui/transactionsView.js',
+              './src/js/ui/walletCards.js',
+              './src/js/ui/statisticsEditorial.js',
+              './src/js/ui/motion.js'
+            ].map((asset) => fetch(asset, { cache: 'reload' }).catch(() => {})));
           }
           setTimeout(() => {
             if (typeof window !== 'undefined') {
