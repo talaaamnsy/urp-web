@@ -42,6 +42,7 @@ import {
   resolveCardAppearance,
   renderCardStyleArtwork,
   normalizeHexColor,
+  CARD_ART_ASSETS,
   METAL_CARD_PALETTES,
   setStatsGroupLayoutInDraft,
   splitStatsWidgetGroupInDraft,
@@ -4148,6 +4149,10 @@ function bindWalletCardEvents(root) {
       triggerHaptic('medium');
       const wid = frontCard.dataset.walletCardId || null;
       const snap = captureCardSnapshot(frontCard);
+      const targetAcc = (domain.accounts || []).find((a) => a.id === wid);
+      const artId = targetAcc?.cardArtId || '';
+      const matchedArt = artId ? CARD_ART_ASSETS.find((a) => a.id === artId) : null;
+      const initialCat = matchedArt ? matchedArt.category : 'metal';
       ui = {
         ...ui,
         walletManageOpen: true,
@@ -4155,7 +4160,7 @@ function bindWalletCardEvents(root) {
         editingWalletId: wid,
         customCardViewMode: 'slate',
         slateSkinTrayOpen: false,
-        slateSkinCat: 'all',
+        slateSkinCat: initialCat,
         customCardDraft: createCustomCardDraft(domain, wid)
       };
       render();
@@ -4165,18 +4170,17 @@ function bindWalletCardEvents(root) {
         || (wid ? root.querySelector(`[data-slate-pick="${wid}"]`) : null);
       const backdropEl = sheetEl?.closest('.sheet-backdrop');
       if (backdropEl && typeof backdropEl.animate === 'function') {
-        backdropEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out', fill: 'none' });
+        backdropEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out', fill: 'none' });
       }
-      sheetEl?.querySelectorAll('.cc-slate-hero, .cc-slate-bottom-dock').forEach((el) => {
-        if (typeof el.animate !== 'function') return;
-        el.animate(
+      if (sheetEl && typeof sheetEl.animate === 'function') {
+        sheetEl.animate(
           [
-            { opacity: 0, transform: 'translate3d(0, 12px, 0)' },
-            { opacity: 1, transform: 'translate3d(0, 0, 0)' }
+            { transform: 'translate3d(0, 26px, 0)', opacity: 0 },
+            { transform: 'translate3d(0, 0, 0)', opacity: 1 }
           ],
-          { duration: 260, delay: 60, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' }
+          { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'none' }
         );
-      });
+      }
       if (activeVcard && typeof activeVcard.getBoundingClientRect === 'function') {
         const track = root.querySelector('[data-slate-track]');
         if (track) {
@@ -4188,10 +4192,16 @@ function bindWalletCardEvents(root) {
           fromRect: snap.rect,
           toEl: activeVcard,
           toRect,
-          durationMs: 380
+          durationMs: 320
         });
       }
     };
+
+    let pullDownActive = false;
+    let pullLastY = 0;
+    let pullLastTs = 0;
+    let pullVy = 0;
+    let pullCurrentY = 0;
 
     frontCard.addEventListener('pointerdown', (e) => {
       if (e.button && e.button !== 0) return;
@@ -4199,8 +4209,13 @@ function bindWalletCardEvents(root) {
       if (walletReorderLock) return;
       startX = e.clientX;
       startY = e.clientY;
+      pullLastY = e.clientY;
+      pullLastTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      pullVy = 0;
+      pullCurrentY = 0;
+      pullDownActive = false;
       dx = 0;
-      downTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      downTs = pullLastTs;
       active = true;
       moved = false;
       longFired = false;
@@ -4221,10 +4236,10 @@ function bindWalletCardEvents(root) {
 
     const depth1Card = root.querySelector('.urp-wallet-card[data-depth="1"]');
     const depth2Card = root.querySelector('.urp-wallet-card[data-depth="2"]');
-    const resetBackCardsParallax = () => {
+    const resetBackCardsParallax = (animateBack = false) => {
       for (const el of [frontCard, depth1Card, depth2Card]) {
         if (!el) continue;
-        el.style.transition = '';
+        el.style.transition = animateBack ? 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)' : '';
         el.style.transform = '';
         el.style.opacity = '';
       }
@@ -4240,27 +4255,32 @@ function bindWalletCardEvents(root) {
       if (!active || longFired) return;
       const mx = e.clientX - startX;
       const my = e.clientY - startY;
-      if (my > 10 && Math.abs(my) > Math.abs(mx) * 1.15) {
+      if (!pullDownActive && my > 10 && Math.abs(my) > Math.abs(mx) * 1.15) {
+        pullDownActive = true;
         moved = true;
         clearHold();
         if (!pointerCaptured) {
           pointerCaptured = true;
           try { frontCard.setPointerCapture?.(e.pointerId); } catch {}
         }
-        const pullY = Math.min(48, my * 0.35);
+      }
+      if (pullDownActive) {
+        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        const dt = Math.max(1, now - pullLastTs);
+        pullVy = (e.clientY - pullLastY) / dt;
+        pullLastY = e.clientY;
+        pullLastTs = now;
+        pullCurrentY = my;
+        const pullY = Math.max(0, Math.min(115, my * 0.58));
         frontCard.style.transition = 'none';
-        frontCard.style.transform = `translate3d(0, ${pullY.toFixed(1)}px, 0) scale(${(1 - pullY * 0.0008).toFixed(4)})`;
-        if (my > 34) {
-          resetBackCardsParallax();
-          openCustomCardForFront();
-        }
+        frontCard.style.transform = `translate3d(0, ${pullY.toFixed(1)}px, 0) scale(${(1 - pullY * 0.0007).toFixed(4)})`;
         return;
       }
       if (!moved && Math.hypot(mx, my) > 8) {
         moved = true;
         active = false;
         clearHold();
-        resetBackCardsParallax();
+        resetBackCardsParallax(true);
       }
     });
 
@@ -4409,9 +4429,22 @@ function bindWalletCardEvents(root) {
       const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
       const holdElapsed = now - downTs;
       const wasMoved = moved;
+      const wasPullDown = pullDownActive;
+      const finalPullY = pullCurrentY;
+      const finalVy = pullVy;
       active = false;
+      pullDownActive = false;
       clearHold();
-      resetBackCardsParallax();
+      if (wasPullDown) {
+        if (finalPullY > 64 || (finalVy > 0.45 && finalPullY > 28)) {
+          resetBackCardsParallax(false);
+          openCustomCardForFront();
+        } else {
+          resetBackCardsParallax(true);
+        }
+        return;
+      }
+      resetBackCardsParallax(true);
       if (!wasMoved && holdElapsed < TAP_MAX_MS && totalStackCards > 1) {
         triggerCycle('next', null);
       }
@@ -4421,8 +4454,9 @@ function bindWalletCardEvents(root) {
     frontCard.addEventListener('pointercancel', () => {
       if (longFired) return;
       active = false;
+      pullDownActive = false;
       clearHold();
-      resetBackCardsParallax();
+      resetBackCardsParallax(true);
     });
     frontCard.addEventListener('click', (e) => {
       if (longFired && !e.target.closest('button')) {
