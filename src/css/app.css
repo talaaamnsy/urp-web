@@ -703,7 +703,7 @@ html[data-standalone="true"] .urp-shell,
   color: #ffffff;
   border: 0.5px solid rgba(255, 255, 255, 0.18);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  transition: transform 280ms var(--ease-out), opacity 180ms ease;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease, margin-top 300ms cubic-bezier(0.22, 1, 0.36, 1);
   will-change: transform;
 }
 .urp-bills-list--stack .urp-bill-card {
@@ -2094,30 +2094,61 @@ html[data-standalone="true"] .urp-shell,
   border-color: rgba(10, 132, 255, 0.42);
 }
 
+.search-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.search-back-btn {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border: 0.5px solid var(--hairline);
+}
+
+.search-bar-wrap {
+  position: relative;
+}
+
 .search-drawer {
-  display: grid;
-  grid-template-rows: 0fr;
+  position: absolute;
+  top: 52px;
+  right: 0;
+  left: 0;
+  z-index: 45;
+  padding: 12px;
+  border-radius: 20px;
+  background: rgba(24, 25, 30, 0.96);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.52);
   opacity: 0;
-  transform: translateY(-4px);
+  transform: translate3d(0, -6px, 0) scale(0.96);
+  transform-origin: top right;
   pointer-events: none;
-  margin-top: 0;
   transition:
-    grid-template-rows 260ms var(--ease-out),
-    opacity 200ms var(--ease-out),
-    transform 240ms var(--ease-out),
-    margin-top 240ms var(--ease-out);
+    opacity 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-theme="light"] .search-drawer,
+html[data-theme="cream"] .search-drawer {
+  background: rgba(255, 255, 255, 0.97);
+  border-color: rgba(15, 23, 42, 0.10);
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.14);
 }
 
 .search-drawer.is-open {
-  grid-template-rows: 1fr;
   opacity: 1;
-  transform: translateY(0);
+  transform: translate3d(0, 0, 0) scale(1);
   pointer-events: auto;
-  margin-top: 10px;
 }
 
 .search-drawer-inner {
-  overflow: hidden;
+  overflow: visible;
   min-height: 0;
 }
 
@@ -8085,18 +8116,18 @@ html[data-theme="cream"] .ed-sticky-nav.ed-sticky-nav--3 .ed-snav-thumb {
 }
 .urp-view-entering [data-motion-stagger],
 .urp-view-entering [data-ed-stagger] {
-  animation: edRebuildIn 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: edRebuildIn 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .urp-view-entering [data-motion-stagger="0"],
 .urp-view-entering [data-ed-stagger="0"] { animation-delay: 0ms; }
 .urp-view-entering [data-motion-stagger="1"],
-.urp-view-entering [data-ed-stagger="1"] { animation-delay: 16ms; }
+.urp-view-entering [data-ed-stagger="1"] { animation-delay: 26ms; }
 .urp-view-entering [data-motion-stagger="2"],
-.urp-view-entering [data-ed-stagger="2"] { animation-delay: 32ms; }
+.urp-view-entering [data-ed-stagger="2"] { animation-delay: 52ms; }
 .urp-view-entering [data-motion-stagger="3"],
-.urp-view-entering [data-ed-stagger="3"] { animation-delay: 48ms; }
+.urp-view-entering [data-ed-stagger="3"] { animation-delay: 78ms; }
 .urp-view-entering [data-motion-stagger="4"],
-.urp-view-entering [data-ed-stagger="4"] { animation-delay: 64ms; }
+.urp-view-entering [data-ed-stagger="4"] { animation-delay: 104ms; }
 .urp-view-entering-reduced {
   animation: edReducedFadeIn 80ms ease-out both;
 }

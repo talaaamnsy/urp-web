@@ -107,6 +107,13 @@ export async function scanReceiptViaApi(domain, source, { fetchImpl = globalThis
           message: 'GEMINI_API_KEY belum dipasang di server — SS terlampir, silakan isi manual.'
         };
       }
+      if (res.status === 404) {
+        return {
+          ok: false,
+          reason: 'static_host',
+          message: 'Scan AI butuh backend aktif (404 di host statis) — SS terlampir, silakan isi atau paste teks struk.'
+        };
+      }
       if (res.status === 429 || json?.error === 'GEMINI_RATE_LIMIT') {
         return {
           ok: false,

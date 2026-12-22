@@ -438,7 +438,7 @@ export function renderTransaksiTab(domain, ui) {
   }
 
   return `
-    <div class="cal-fold-screen">
+    <div class="cal-fold-screen" data-motion-stagger="0">
       ${topChromeHtml}
       ${renderCalendarGrid(domain, ui)}
     </div>

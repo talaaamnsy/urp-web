@@ -1698,8 +1698,16 @@ function bindSearchEvents(root) {
     });
   });
 
-  root.querySelector('[data-action="toggle-search-filters"]')?.addEventListener('click', () => {
+  root.querySelector('[data-action="toggle-search-filters"]')?.addEventListener('click', (e) => {
+    e.stopPropagation();
     ui = { ...ui, search: { ...ui.search, showFilters: !ui.search.showFilters } };
+    syncSearchUiInPlace(root, { animateResults: false });
+  });
+
+  root.addEventListener('click', (e) => {
+    if (!ui.search?.showFilters) return;
+    if (e.target.closest('#urp-search-drawer') || e.target.closest('[data-action="toggle-search-filters"]')) return;
+    ui = { ...ui, search: { ...ui.search, showFilters: false } };
     syncSearchUiInPlace(root, { animateResults: false });
   });
 
@@ -1828,11 +1836,19 @@ function navigateWithTransition(patch, opts = {}) {
     if (nextMain?.classList) {
       nextMain.classList.remove('urp-view-leaving', 'urp-view-entering', 'urp-view-entering-reduced');
       const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      nextMain.classList.add(reduced ? 'urp-view-entering-reduced' : 'urp-view-entering');
-      if (nextMain._urpEnterTimer) clearTimeout(nextMain._urpEnterTimer);
-      nextMain._urpEnterTimer = setTimeout(() => {
-        nextMain.classList?.remove('urp-view-entering', 'urp-view-entering-reduced');
-      }, reduced ? 120 : 280);
+      const cls = reduced ? 'urp-view-entering-reduced' : 'urp-view-entering';
+      const triggerEnter = () => {
+        nextMain.classList?.add(cls);
+        if (nextMain._urpEnterTimer) clearTimeout(nextMain._urpEnterTimer);
+        nextMain._urpEnterTimer = setTimeout(() => {
+          nextMain.classList?.remove('urp-view-entering', 'urp-view-entering-reduced');
+        }, reduced ? 120 : 320);
+      };
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(triggerEnter);
+      } else {
+        triggerEnter();
+      }
     }
     return;
   }
@@ -6263,6 +6279,7 @@ function render() {
         ${mainContent}
       </main>
 
+      ${ui.activeTab === 'mencari' ? '' : `
       <nav class="tab-bar tab-bar--five urp-ios26-bar" aria-label="Navigasi Utama">
         <div class="urp-ios26-pill" role="tablist" aria-label="Tab Utama">
           <span class="urp-ios26-thumb" aria-hidden="true"></span>
@@ -6283,6 +6300,7 @@ function render() {
           ${icon('plus', { size: 24, strokeWidth: 1.9 })}
         </button>
       </nav>
+      `}
 
       ${renderManualModal(domain, ui.manualModal)}
       ${renderWalletManageSheet(domain, ui)}

@@ -177,10 +177,11 @@ export function renderMencariTab(domain, searchUi, opts = {}) {
   const labels = renderSearchDrawerFilterLabels(domain, sUi);
 
   return `
-    <div class="large-title-wrap">
+    <div class="large-title-wrap search-title-wrap" data-motion-stagger="0">
+      <button type="button" class="icon-btn search-back-btn" data-action="nav-back" aria-label="${isEn ? 'Back' : 'Kembali'}">${icon('chevronLeft', { size: 20 })}</button>
       <h1 class="large-title">${isEn ? 'Search' : 'Mencari'}</h1>
     </div>
-    <div class="search-bar-wrap" data-motion-stagger="0">
+    <div class="search-bar-wrap" data-motion-stagger="1">
       <div class="search-box">
         <span class="search-leading-icon" aria-hidden="true">${icon('search', { size: 16 })}</span>
         <input

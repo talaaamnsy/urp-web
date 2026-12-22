@@ -8,7 +8,7 @@ const CATEGORY_KEYWORDS = [
       'chatime', 'mixue', 'boba', 'haus', 'warung', 'warteg', 'padang', 'bakso', 'mie', 'nasi', 'ayam',
       'geprek', 'soto', 'sate', 'ramen', 'sushi', 'mcd', 'mcdonald', 'kfc', 'burger', 'pizza', 'hokben',
       'solaria', 'resto', 'restaurant', 'bistro', 'bakery', 'roti', 'kue', 'gofood', 'grabfood', 'shopeefood',
-      'makan', 'minum', 'snack', 'jajan', 'sarapan', 'lunch', 'dinner', 'qris food', 'foodcourt'
+      'makan', 'minum', 'snack', 'jajan', 'sarapan', 'lunch', 'dinner', 'qris food', 'foodcourt', 'es teh', 'martabak'
     ]
   },
   {
@@ -33,7 +33,14 @@ const CATEGORY_KEYWORDS = [
     words: [
       'spotify', 'netflix', 'youtube', 'yt premium', 'disney', 'vidio', 'viu', 'apple', 'icloud', 'app store',
       'google one', 'google play', 'chatgpt', 'openai', 'claude', 'canva', 'notion', 'adobe', 'playstation', 'steam',
-      'langganan', 'subscription', 'membership', 'auto debit', 'renewal'
+      'langganan', 'subscription', 'membership', 'auto debit', 'renewal', 'bioskop', 'xxi', 'cgv', 'cinepolis'
+    ]
+  },
+  {
+    catHints: ['tagihan', 'utilitas', 'listrik', 'air', 'kesehatan', 'lainnya'],
+    words: [
+      'pln', 'listrik', 'token', 'pdam', 'bpjs', 'asuransi', 'cicilan', 'kpr', 'sewa', 'kos',
+      'apotek', 'kimia farma', 'k24', 'halodoc', 'dokter', 'klinik', 'rumah sakit'
     ]
   },
   {
@@ -158,7 +165,16 @@ export function matchAccountIdFromScan(domain, accountHint = '') {
     ['mandiri', ['mandiri', 'livin']],
     ['bni', ['bni', 'wondr']],
     ['bri', ['bri', 'brimo']],
-    ['shopeepay', ['shopeepay', 'spay']],
+    ['shopeepay', ['shopeepay', 'spay', 'spaylater']],
+    ['bsi', ['bsi', 'bank syariah', 'byond']],
+    ['cimb', ['cimb', 'octo']],
+    ['permata', ['permata', 'permata me']],
+    ['ocbc', ['ocbc', 'nyala']],
+    ['danamon', ['danamon', 'd-bank']],
+    ['jenius', ['jenius', 'btpn']],
+    ['blu', ['blu', 'bca digital']],
+    ['linkaja', ['linkaja']],
+    ['kredivo', ['kredivo']],
     ['tunai', ['tunai', 'cash']]
   ];
   for (const [key, terms] of aliases) {
@@ -246,7 +262,7 @@ export function parseReceiptTextFallback(text, domain = {}, { fallbackDate = '',
   }
 
   let amount = 0;
-  const labeledMatch = src.match(/(?:total(?:\s+bayar|\s+pembayaran)?|nominal|jumlah|bayar|senilai)\s*[:=]?\s*(?:rp|idr)?\s*([\d.,]+)/i);
+  const labeledMatch = src.match(/(?:grand\s+total|total\s+belanja|total\s+tagihan|total\s+harga|total\s+transaksi|total(?:\s+bayar|\s+pembayaran)?|jumlah\s+bayar|nominal\s+transfer|nominal|jumlah|bayar|senilai)\s*[:=]?\s*(?:rp|idr)?\.?\s*([\d.,]+)/i);
   if (labeledMatch) {
     amount = parseFlexibleMoneyValue(labeledMatch[1], domain?.settings?.currency || 'IDR');
   }
