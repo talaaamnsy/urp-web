@@ -1147,7 +1147,7 @@ export function renderWalletManageSheet(domain, ui = {}) {
                 return `
                   <button type="button" class="cc-swatch-tile cc-art-tile ${isAct ? 'is-active' : ''}" data-pick-card-art="${art.id}" data-art-cat="${art.category}" data-wallet-target="${escapeHtml(editingAcc.id)}" aria-pressed="${isAct}" ${hidden ? 'hidden' : ''}>
                     <span class="cc-swatch-visual" style="background:${art.bg};">
-                      <img src="${art.src}" alt="${escapeHtml(art.name)}" loading="lazy">
+                      <img src="${art.src}" alt="${escapeHtml(art.name)}" loading="lazy" decoding="async">
                     </span>
                     <span class="cc-swatch-name">${escapeHtml(art.name)}</span>
                   </button>

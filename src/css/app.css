@@ -270,9 +270,9 @@ html[data-standalone="true"] .urp-shell,
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(0, 0, 0, 0.36);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(12, 12, 15, 0.92);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .nav-title {
@@ -2331,9 +2331,9 @@ html[data-standalone="true"] .urp-shell,
   position: sticky;
   top: 0;
   z-index: 20;
-  background: rgba(0, 0, 0, 0.92);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: rgba(0, 0, 0, 0.94);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .subpage-action-blue {
@@ -2680,9 +2680,9 @@ html[data-standalone="true"] .urp-shell,
   gap: 4px;
   padding: 4px 8px;
   border-radius: var(--radius-pill);
-  background: var(--bg-pill-glass);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  background: rgba(24, 24, 29, 0.94);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border: 1px solid var(--hairline);
   box-shadow: var(--shadow-float);
 }
@@ -2718,9 +2718,9 @@ html[data-standalone="true"] .urp-shell,
   padding-bottom: var(--safe-bottom);
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  background: var(--bg-bar-glass);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  background: rgba(18, 18, 22, 0.95);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border-top: 0.5px solid var(--hairline-strong);
 }
 
@@ -7276,9 +7276,9 @@ html[data-theme="cream"] .urp-wallet-card {
   align-items: center;
   height: calc(50px + clamp(12px, calc(var(--safe-bottom, env(safe-area-inset-bottom, 0px)) * 0.65), 22px));
   padding: 6px 8px clamp(12px, calc(var(--safe-bottom, env(safe-area-inset-bottom, 0px)) * 0.65), 22px);
-  background: rgba(20, 20, 24, 0.92);
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  background: rgba(20, 20, 24, 0.96);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border-top: 0.5px solid var(--hairline-strong);
   z-index: 35;
 }
@@ -7301,9 +7301,9 @@ html[data-nav-style="floating"] .tab-bar--five {
   padding: 0 10px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(24, 26, 34, 0.78);
-  backdrop-filter: blur(24px) saturate(165%);
-  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  background: rgba(24, 26, 34, 0.94);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
 }
 
@@ -8085,28 +8085,25 @@ html[data-theme="cream"] .ed-sticky-nav.ed-sticky-nav--3 .ed-snav-thumb {
    ============================================================================ */
 
 .urp-view-leaving {
-  transition: opacity 85ms cubic-bezier(0.4, 0, 1, 1), transform 85ms cubic-bezier(0.4, 0, 1, 1);
+  transition: opacity 75ms cubic-bezier(0.4, 0, 1, 1), transform 75ms cubic-bezier(0.4, 0, 1, 1);
   opacity: 0;
-  transform: scale(0.985) translateY(-4px);
+  transform: scale(0.99) translateY(-3px);
   pointer-events: none;
-  will-change: opacity, transform;
 }
-.urp-view-entering:not(:has([data-motion-stagger], [data-ed-stagger])) > *,
 .urp-view-entering [data-motion-stagger],
 .urp-view-entering [data-ed-stagger] {
-  animation: edRebuildIn 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  will-change: opacity, transform;
+  animation: edRebuildIn 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .urp-view-entering [data-motion-stagger="0"],
 .urp-view-entering [data-ed-stagger="0"] { animation-delay: 0ms; }
 .urp-view-entering [data-motion-stagger="1"],
-.urp-view-entering [data-ed-stagger="1"] { animation-delay: 28ms; }
+.urp-view-entering [data-ed-stagger="1"] { animation-delay: 16ms; }
 .urp-view-entering [data-motion-stagger="2"],
-.urp-view-entering [data-ed-stagger="2"] { animation-delay: 56ms; }
+.urp-view-entering [data-ed-stagger="2"] { animation-delay: 32ms; }
 .urp-view-entering [data-motion-stagger="3"],
-.urp-view-entering [data-ed-stagger="3"] { animation-delay: 84ms; }
+.urp-view-entering [data-ed-stagger="3"] { animation-delay: 48ms; }
 .urp-view-entering [data-motion-stagger="4"],
-.urp-view-entering [data-ed-stagger="4"] { animation-delay: 112ms; }
+.urp-view-entering [data-ed-stagger="4"] { animation-delay: 64ms; }
 .urp-view-entering-reduced {
   animation: edReducedFadeIn 80ms ease-out both;
 }
@@ -11003,17 +11000,13 @@ html[data-widget-style] .urp-main .settings-master-detail:not(.settings-master-d
   border: 1px solid rgba(255, 255, 255, 0.24);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 6px 16px rgba(0, 0, 0, 0.28);
   color: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
 }
 
 .urp-main .settings-master-detail:not(.settings-master-detail--statistics) .settings-badge-icon {
-  background: rgba(255, 255, 255, 0.075);
+  background: rgba(255, 255, 255, 0.085);
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.20);
   color: rgba(255, 255, 255, 0.86);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 
 /* Segmented Controls — True Apple iOS 26 Liquid Glass Droplet */
@@ -11044,11 +11037,9 @@ html[data-widget-style] .urp-main .settings-master-detail:not(.settings-master-d
   -webkit-user-select: none;
   padding: 3px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.055);
+  background: rgba(255, 255, 255, 0.07);
   border: 0;
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.34), 0 0 0 0.5px rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
 }
 
 .urp-main .settings-master-detail:not(.settings-master-detail--statistics) .theme-seg-btn {
@@ -11090,16 +11081,13 @@ html[data-widget-style] .urp-main .settings-master-detail:not(.settings-master-d
   will-change: transform, width;
   transform: translate3d(var(--lg-x), 0, 0) scale(var(--lg-sx), var(--lg-sy));
   transform-origin: center center;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.19) 0%, rgba(255, 255, 255, 0.09) 100%);
-  backdrop-filter: blur(18px) saturate(190%);
-  -webkit-backdrop-filter: blur(18px) saturate(190%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.21) 0%, rgba(255, 255, 255, 0.11) 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 3px 10px rgba(0, 0, 0, 0.32);
   transition:
-    transform 360ms cubic-bezier(0.22, 1.28, 0.36, 1),
-    width 320ms cubic-bezier(0.22, 1.28, 0.36, 1),
-    background 180ms ease,
-    box-shadow 200ms ease,
-    backdrop-filter 180ms ease;
+    transform 320ms cubic-bezier(0.22, 1.28, 0.36, 1),
+    width 280ms cubic-bezier(0.22, 1.28, 0.36, 1),
+    background 160ms ease,
+    box-shadow 180ms ease;
 }
 
 .urp-main .settings-master-detail:not(.settings-master-detail--statistics) .lg-seg-thumb::before {
@@ -11546,11 +11534,9 @@ html[data-theme="cream"] .home-below-fold .home-tx-icon.is-out {
 .urp-bills-summary-wrap {
   margin: 0 0 12px;
   border-radius: 16px;
-  background: rgba(28, 28, 30, 0.62);
+  background: rgba(28, 28, 32, 0.90);
   border: 0.5px solid rgba(255, 255, 255, 0.11);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 18px rgba(0, 0, 0, 0.24);
-  backdrop-filter: blur(22px) saturate(160%);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
   overflow: hidden;
 }
 
@@ -12115,10 +12101,10 @@ html[data-theme="cream"] .urp-shell .tab-bar--five.urp-ios26-bar .urp-ios26-add:
 .urp-ios26-pill {
   height: 50px;
   border-radius: 999px;
-  background: rgba(24, 24, 29, 0.86);
-  border: 0.5px solid rgba(255, 255, 255, 0.10);
-  backdrop-filter: blur(12px) saturate(125%);
-  -webkit-backdrop-filter: blur(12px) saturate(125%);
+  background: rgba(22, 22, 27, 0.94);
+  border: 0.5px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42);
 }
 
@@ -12160,10 +12146,10 @@ html[data-widget-style] .urp-shell .tab-bar--five.urp-ios26-bar .urp-ios26-add,
 }
 
 html[data-theme="light"] .urp-ios26-pill {
-  background: rgba(255, 255, 255, 0.86);
+  background: rgba(255, 255, 255, 0.94);
   border-color: rgba(15, 23, 42, 0.09);
-  backdrop-filter: blur(12px) saturate(125%);
-  -webkit-backdrop-filter: blur(12px) saturate(125%);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   box-shadow: 0 8px 22px rgba(15, 23, 42, 0.09);
 }
 
@@ -12191,10 +12177,10 @@ html[data-theme="light"][data-widget-style] .urp-shell .tab-bar--five.urp-ios26-
 }
 
 html[data-theme="cream"] .urp-ios26-pill {
-  background: rgba(250, 246, 239, 0.88);
+  background: rgba(250, 246, 239, 0.94);
   border-color: rgba(68, 55, 38, 0.11);
-  backdrop-filter: blur(12px) saturate(125%);
-  -webkit-backdrop-filter: blur(12px) saturate(125%);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   box-shadow: 0 8px 22px rgba(68, 55, 38, 0.10);
 }
 
