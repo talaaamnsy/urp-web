@@ -4171,17 +4171,18 @@ function bindWalletCardEvents(root) {
         || (wid ? root.querySelector(`[data-slate-pick="${wid}"]`) : null);
       const backdropEl = sheetEl?.closest('.sheet-backdrop');
       if (backdropEl && typeof backdropEl.animate === 'function') {
-        backdropEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out', fill: 'none' });
+        backdropEl.animate([{ opacity: fromPulled ? 0.45 : 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out', fill: 'none' });
       }
-      if (sheetEl && typeof sheetEl.animate === 'function') {
-        sheetEl.animate(
+      sheetEl?.querySelectorAll('.cc-sticky-chrome, .cc-slate-hero, .cc-slate-bottom-dock').forEach((el) => {
+        if (typeof el.animate !== 'function') return;
+        el.animate(
           [
-            { transform: 'translate3d(0, 26px, 0)', opacity: 0 },
+            { transform: 'translate3d(0, 14px, 0)', opacity: 0 },
             { transform: 'translate3d(0, 0, 0)', opacity: 1 }
           ],
-          { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'none' }
+          { duration: 240, delay: 40, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' }
         );
-      }
+      });
       if (activeVcard && typeof activeVcard.getBoundingClientRect === 'function') {
         const track = root.querySelector('[data-slate-track]');
         if (track) {
@@ -4194,7 +4195,7 @@ function bindWalletCardEvents(root) {
           toEl: activeVcard,
           toRect,
           skipMeltGhost: fromPulled,
-          durationMs: fromPulled ? 300 : 380
+          durationMs: fromPulled ? 280 : 360
         });
       }
     };
@@ -4289,20 +4290,22 @@ function bindWalletCardEvents(root) {
         pullLastY = e.clientY;
         pullLastTs = now;
         pullCurrentY = my;
-        const p = Math.max(0, Math.min(1, my / 135));
+        const rawP = Math.max(0, my / 145);
+        const p = rawP <= 1 ? rawP : 1 + (rawP - 1) * 0.18;
+        const clampedP = Math.min(1.08, p);
         const targetSx = 224 / pullBaseW;
         const targetSy = 344 / pullBaseH;
-        const sx = 1 + (targetSx - 1) * p;
-        const sy = 1 + (targetSy - 1) * p;
-        const ty = p * 26;
+        const sx = 1 + (targetSx - 1) * Math.min(1, clampedP);
+        const sy = 1 + (targetSy - 1) * clampedP;
+        const ty = clampedP * 30;
         frontCard.style.transition = 'none';
         frontCard.style.transform = `translate3d(0, ${ty.toFixed(1)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
-        const rowOp = String(Math.max(0, 1 - p * 2.1).toFixed(3));
+        const rowOp = String(Math.max(0, 1 - clampedP * 2.2).toFixed(3));
         for (const row of pullFgRows) {
           row.style.transition = 'none';
           row.style.opacity = rowOp;
         }
-        const backOp = String(Math.max(0.25, 1 - p * 0.65).toFixed(3));
+        const backOp = String(Math.max(0.18, 1 - clampedP * 0.72).toFixed(3));
         if (depth1Card) depth1Card.style.opacity = backOp;
         if (depth2Card) depth2Card.style.opacity = backOp;
         return;
