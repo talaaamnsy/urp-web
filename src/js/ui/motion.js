@@ -588,7 +588,7 @@ export function morphCardBetweenRects({
   toRect = null,
   reverse = false,
   skipMeltGhost = false,
-  durationMs = 380,
+  durationMs = 340,
   onDone = null,
   win = globalThis
 } = {}) {
@@ -596,6 +596,7 @@ export function morphCardBetweenRects({
   const finishCallback = typeof onDone === 'function' ? onDone : null;
   if (
     prefersReducedMotion(win) ||
+    !doc?.body ||
     !fromRect ||
     !toRect ||
     fromRect.width <= 0 ||
@@ -603,6 +604,7 @@ export function morphCardBetweenRects({
     toRect.width <= 0 ||
     toRect.height <= 0
   ) {
+    if (toEl?.style) toEl.style.opacity = '';
     finishCallback?.();
     return;
   }
@@ -611,7 +613,7 @@ export function morphCardBetweenRects({
   const dy = (fromRect.top + fromRect.height / 2) - (toRect.top + toRect.height / 2);
 
   // Close/reverse flight: animate 1 lightweight clone shrinking straight onto home target
-  if (reverse && fromEl && doc?.body && typeof fromEl.cloneNode === 'function') {
+  if (reverse && fromEl && typeof fromEl.cloneNode === 'function') {
     let ghost = null;
     try {
       ghost = fromEl.cloneNode(true);
@@ -669,56 +671,48 @@ export function morphCardBetweenRects({
     return;
   }
 
-  // Open/forward flight: melt fromEl surface out straight while toEl glides upright into place
-  if (!toEl || typeof toEl.animate !== 'function') {
+  // Open/forward flight: fixed-layer GPU clone of toEl so overflow-x:auto never clips the flight
+  if (!toEl || typeof toEl.cloneNode !== 'function') {
     finishCallback?.();
     return;
   }
 
-  let meltGhost = null;
-  if (!skipMeltGhost && fromEl && doc?.body && typeof fromEl.cloneNode === 'function') {
-    try {
-      meltGhost = fromEl.cloneNode(true);
-      if (typeof meltGhost.removeAttribute === 'function') meltGhost.removeAttribute('id');
-      meltGhost.querySelectorAll?.('[id], .wc-energy-svg').forEach((el) => {
-        if (el.classList?.contains('wc-energy-svg')) el.remove();
-        else el.removeAttribute?.('id');
-      });
-      Object.assign(meltGhost.style, {
-        position: 'fixed',
-        zIndex: '9998',
-        left: `${fromRect.left.toFixed(1)}px`,
-        top: `${fromRect.top.toFixed(1)}px`,
-        width: `${fromRect.width.toFixed(1)}px`,
-        height: `${fromRect.height.toFixed(1)}px`,
-        margin: '0',
-        pointerEvents: 'none',
-        transformOrigin: 'center center',
-        opacity: '1',
-        willChange: 'transform, opacity'
-      });
-      doc.body.appendChild(meltGhost);
-      meltGhost.animate(
-        [
-          { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
-          { transform: `translate3d(${(-dx * 0.45).toFixed(1)}px, ${( -dy * 0.45).toFixed(1)}px, 0) scale(0.92)`, opacity: 0 }
-        ],
-        { duration: Math.round(durationMs * 0.48), easing: 'ease-out', fill: 'forwards' }
-      );
-    } catch {
-      meltGhost = null;
-    }
+  let ghost = null;
+  try {
+    ghost = toEl.cloneNode(true);
+  } catch {
+    ghost = null;
   }
+  if (!ghost || typeof ghost.animate !== 'function') {
+    if (toEl?.style) toEl.style.opacity = '';
+    finishCallback?.();
+    return;
+  }
+  if (typeof ghost.removeAttribute === 'function') ghost.removeAttribute('id');
+  ghost.querySelectorAll?.('[id]').forEach((el) => el.removeAttribute('id'));
+  Object.assign(ghost.style, {
+    position: 'fixed',
+    zIndex: '9999',
+    left: `${toRect.left.toFixed(1)}px`,
+    top: `${toRect.top.toFixed(1)}px`,
+    width: `${toRect.width.toFixed(1)}px`,
+    height: `${toRect.height.toFixed(1)}px`,
+    margin: '0',
+    pointerEvents: 'none',
+    transformOrigin: 'center center',
+    visibility: 'visible',
+    opacity: '1',
+    transition: 'none',
+    willChange: 'transform, opacity'
+  });
 
-  const startSx = Math.max(0.55, Math.min(1.4, fromRect.width / toRect.width));
-  const startSy = Math.max(0.55, Math.min(1.4, fromRect.height / toRect.height));
-  toEl.querySelectorAll?.('.cc-slate-vtop, .cc-slate-vmid, .cc-slate-vbot').forEach((el) => {
+  ghost.querySelectorAll?.('.cc-slate-vtop, .cc-slate-vmid, .cc-slate-vbot').forEach((el) => {
     if (typeof el.animate === 'function') {
       el.animate(
         [{ opacity: 0 }, { opacity: 1 }],
         {
-          delay: Math.round(durationMs * 0.25),
-          duration: Math.round(durationMs * 0.65),
+          delay: Math.round(durationMs * 0.22),
+          duration: Math.round(durationMs * 0.68),
           easing: 'ease-out',
           fill: 'both'
         }
@@ -726,27 +720,37 @@ export function morphCardBetweenRects({
     }
   });
 
-  toEl.style.willChange = 'transform, opacity';
+  toEl.style.opacity = '0';
+  doc.body.appendChild(ghost);
+
+  const startSx = Math.max(0.55, Math.min(1.4, fromRect.width / toRect.width));
+  const startSy = Math.max(0.55, Math.min(1.4, fromRect.height / toRect.height));
   let done = false;
   const cleanup = () => {
     if (done) return;
     done = true;
-    if (toEl?.style) toEl.style.willChange = '';
-    if (meltGhost) meltGhost.remove();
+    toEl.style.opacity = '';
+    const removeNextFrame = () => ghost.remove();
+    if (typeof win?.requestAnimationFrame === 'function') {
+      win.requestAnimationFrame(removeNextFrame);
+    } else {
+      removeNextFrame();
+    }
     finishCallback?.();
   };
-  const anim = toEl.animate(
+
+  const anim = ghost.animate(
     [
       {
         transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${startSx.toFixed(4)}, ${startSy.toFixed(4)})`,
-        opacity: skipMeltGhost ? 0.88 : 0.2
+        opacity: skipMeltGhost ? 0.94 : 0.35
       },
       {
         transform: 'translate3d(0, 0, 0) scale(1, 1)',
         opacity: 1
       }
     ],
-    { duration: durationMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'none' }
+    { duration: durationMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
   );
   anim.finished.then(cleanup, cleanup);
   setTimeout(cleanup, durationMs + 40);

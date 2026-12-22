@@ -4472,7 +4472,6 @@ function bindWalletCardEvents(root) {
       if (wasPullDown) {
         if (finalPullY > 64 || (finalVy > 0.45 && finalPullY > 28)) {
           const pulledSnap = captureCardSnapshot(frontCard);
-          resetBackCardsParallax(false);
           openCustomCardForFront(pulledSnap);
         } else {
           resetBackCardsParallax(true);
