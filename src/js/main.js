@@ -4192,7 +4192,7 @@ function bindWalletCardEvents(root) {
           fromRect: snap.rect,
           toEl: activeVcard,
           toRect,
-          durationMs: 320
+          durationMs: 460
         });
       }
     };
@@ -6081,7 +6081,7 @@ function bindWalletCardEvents(root) {
           toEl: homeCard,
           toRect,
           reverse: true,
-          durationMs: 300,
+          durationMs: 380,
           onDone: finalize
         });
         return;

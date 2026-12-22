@@ -1,5 +1,5 @@
 // Offline Service Worker for uRP PWA
-// OTA revision: v63.17
+// OTA revision: v63.18
 const CACHE_NAME = 'urp-cache-v63';
 
 const PRECACHE_ASSETS = [
