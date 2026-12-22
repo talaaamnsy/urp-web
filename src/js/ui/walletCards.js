@@ -1011,6 +1011,126 @@ export function renderWalletCardsStack(domain, ui = {}) {
   `;
 }
 
+function buildSlateSkinCatalog(cat = 'all') {
+  const activeCat = cat || 'all';
+  const items = [];
+  if (activeCat === 'all' || activeCat === 'metal') {
+    for (const p of METAL_CARD_PALETTES) {
+      items.push({
+        key: `metal:${p.id}`,
+        kind: 'metal',
+        id: p.id,
+        name: p.name,
+        bg: p.bg,
+        glow: p.glow,
+        isLight: false,
+        palette: p
+      });
+    }
+  }
+  if (activeCat !== 'metal') {
+    for (const art of CARD_ART_ASSETS) {
+      if (activeCat !== 'all' && art.category !== activeCat) continue;
+      items.push({
+        key: `art:${art.id}`,
+        kind: 'art',
+        id: art.id,
+        name: art.name,
+        bg: art.bg,
+        src: art.src,
+        isLight: Boolean(art.isLight)
+      });
+    }
+  }
+  return items;
+}
+
+function resolveActiveSkinKey(items, app = {}) {
+  if (app.cardArtId) {
+    const found = items.find((i) => i.kind === 'art' && i.id === app.cardArtId);
+    if (found) return found.key;
+  } else {
+    const found = items.find(
+      (i) => i.kind === 'metal' && i.palette.pattern === app.patternId && String(app.customBg || '').toLowerCase() === String(i.palette.bg || '').toLowerCase()
+    );
+    if (found) return found.key;
+  }
+  return items[0]?.key || '';
+}
+
+export function renderSlateSkinCardsHtml(domain, editingAcc, accDraft, currency, cat = 'all') {
+  const items = buildSlateSkinCatalog(cat);
+  const currentApp = resolveCardAppearance(domain, editingAcc, accDraft);
+  const activeKey = resolveActiveSkinKey(items, currentApp);
+  const dType = resolveWalletTypeMeta(domain, editingAcc, accDraft?.walletType);
+  const dIcon = resolveWalletCardIcon(domain, editingAcc, accDraft?.walletIcon, dType.id);
+  const dStats = editingAcc?.id === 'preview'
+    ? { balance: 12500000, income: 14900000, spending: 2400000, count: 8 }
+    : getAccountStats(domain, editingAcc.id);
+  const dName = accDraft?.name ?? editingAcc?.name ?? 'Dompet';
+  const dBal = formatMoney(dStats.balance, currency);
+
+  return items.map((item) => {
+    const patch = item.kind === 'art'
+      ? { cardArtId: item.id }
+      : {
+          cardArtId: '',
+          styleId: item.palette.styleId,
+          cardPattern: item.palette.pattern,
+          cardCustomBg: item.palette.bg,
+          cardGlowColor: item.palette.glow,
+          cardGlowPos: item.palette.glowPos || 'top-right'
+        };
+    const dApp = resolveCardAppearance(domain, editingAcc, { ...accDraft, ...patch });
+    const isAct = item.key === activeKey;
+    const artMarkup = item.kind === 'art'
+      ? `<img class="wc-art wc-art-photo" src="${escapeHtml(item.src)}" loading="lazy" decoding="async" alt="" aria-hidden="true">`
+      : renderCardStyleArtwork(dApp.styleId, { uid: `sl_${item.id}`, patternId: dApp.patternId, glowColor: dApp.glowColor, glowPosId: dApp.glowPosId });
+
+    return `
+      <button type="button" class="cc-slate-vcard wc-style-${dApp.styleId} ${dApp.hasCustomSurface ? 'has-custom-surface' : ''} ${dApp.isLightSurface ? 'is-light-surface' : ''} ${isAct ? 'is-active' : ''}" data-slate-skin-key="${escapeHtml(item.key)}" data-slate-skin-kind="${item.kind}" data-slate-skin-id="${escapeHtml(item.id)}" data-slate-skin-name="${escapeHtml(item.name)}" ${dApp.inlineStyle ? `style="${escapeHtml(dApp.inlineStyle)}"` : ''} aria-label="${escapeHtml(item.name)}" aria-pressed="${isAct}">
+        ${artMarkup}
+        <div class="cc-slate-vtop">
+          <span class="wc-icon-badge">${icon(dIcon, { size: 15 })}</span>
+          ${dApp.hideChip ? '' : '<span class="wc-chip" aria-hidden="true"></span>'}
+        </div>
+        <div class="cc-slate-vmid">
+          <div class="cc-slate-vtype">${escapeHtml(dType.label)}</div>
+          <div class="cc-slate-vname">${escapeHtml(dName)}</div>
+        </div>
+        <div class="cc-slate-vbot">
+          <div class="wc-bal-label">Saldo Dompet</div>
+          <div class="cc-slate-vbal tabular-nums">${dBal}</div>
+        </div>
+      </button>
+    `;
+  }).join('');
+}
+
+export function renderSlateMiniSkinStrip(cat = 'all', app = {}) {
+  const items = buildSlateSkinCatalog(cat);
+  const activeKey = resolveActiveSkinKey(items, app);
+  return items.map((item) => {
+    const isAct = item.key === activeKey;
+    if (item.kind === 'metal') {
+      return `
+        <button type="button" class="cc-mini-vcard ${isAct ? 'is-active' : ''}" data-slate-mini-key="${escapeHtml(item.key)}" data-slate-pick-metal="${escapeHtml(item.id)}" data-skin-name="${escapeHtml(item.name)}" style="background:${escapeHtml(item.bg)};" aria-label="${escapeHtml(item.name)}" aria-pressed="${isAct}">
+          <span class="cc-mini-metal-glow" style="background:radial-gradient(circle at 80% 18%, ${escapeHtml(item.glow)}, transparent 70%);"></span>
+          <span class="cc-mini-chip"></span>
+          <span class="cc-mini-line"></span>
+        </button>
+      `;
+    }
+    return `
+      <button type="button" class="cc-mini-vcard ${item.isLight ? 'is-light' : ''} ${isAct ? 'is-active' : ''}" data-slate-mini-key="${escapeHtml(item.key)}" data-slate-pick-art="${escapeHtml(item.id)}" data-skin-name="${escapeHtml(item.name)}" style="background:${escapeHtml(item.bg)};" aria-label="${escapeHtml(item.name)}" aria-pressed="${isAct}">
+        <img class="cc-mini-art-img" src="${escapeHtml(item.src)}" loading="lazy" decoding="async" alt="" aria-hidden="true">
+        <span class="cc-mini-chip"></span>
+        <span class="cc-mini-line"></span>
+      </button>
+    `;
+  }).join('');
+}
+
 export function renderWalletManageSheet(domain, ui = {}) {
   if (!ui.walletManageOpen) return '';
   const currency = domain.settings?.currency || 'IDR';
@@ -1041,6 +1161,7 @@ export function renderWalletManageSheet(domain, ui = {}) {
   const group = (domain.accountGroups || []).find((g) => g.id === editingAcc.groupId);
 
   const activeCcTab = ui.customCardTab === 'identity' || ui.customCardTab === 'order' ? ui.customCardTab : 'appearance';
+  const isSlateShowcase = ui.customCardViewMode === 'slate';
   const fmtMiniMoney = (amt) => {
     const n = Math.abs(Number(amt) || 0);
     if (currency === 'IDR') {
@@ -1053,21 +1174,55 @@ export function renderWalletManageSheet(domain, ui = {}) {
     return formatMoney(n, currency);
   };
 
+  const slateSkinCat = ui.slateSkinCat || 'all';
+  const activeArtAsset = app.cardArtId ? CARD_ART_ASSETS.find((a) => a.id === app.cardArtId) : null;
+  const activeMetalPalette = !activeArtAsset
+    ? METAL_CARD_PALETTES.find((p) => p.pattern === app.patternId && String(app.customBg || '').toLowerCase() === String(p.bg || '').toLowerCase())
+    : null;
+  const activeSkinName = activeArtAsset?.name || activeMetalPalette?.name || app.tagLabel || 'Custom Skin';
+
+  const slateCarouselHtml = isSlateShowcase ? `
+    <div class="cc-slate-showcase" data-slate-showcase>
+      <div class="cc-slate-hero">
+        <div class="cc-slate-hero-name" data-slate-hero-name>${escapeHtml(activeName || 'Dompet')}</div>
+        <div class="cc-slate-hero-sub tabular-nums">
+          <span data-slate-skin-title>${escapeHtml(activeSkinName)}</span>
+          <span aria-hidden="true"> · </span>
+          <span data-slate-hero-bal>${formatMoney(previewStats.balance, currency)}</span>
+        </div>
+      </div>
+      <div class="cc-slate-track" data-slate-track>
+        ${renderSlateSkinCardsHtml(domain, editingAcc, accDraft, currency, slateSkinCat)}
+      </div>
+      <div class="cc-slate-bottom-dock" data-slate-bottom-dock>
+        <div class="cc-tray-cats" role="tablist" aria-label="Kategori skin kartu">
+          ${[...CARD_ART_CATEGORIES, { id: 'metal', label: 'Metal' }].map((cat) => `
+            <button type="button" class="cc-tray-cat ${slateSkinCat === cat.id ? 'is-active' : ''}" data-slate-skin-cat="${escapeHtml(cat.id)}">${escapeHtml(cat.label)}</button>
+          `).join('')}
+        </div>
+        <div class="cc-mini-skin-strip" data-slate-skin-strip>
+          ${renderSlateMiniSkinStrip(slateSkinCat, app)}
+        </div>
+      </div>
+    </div>
+  ` : '';
+
   return `
     <div class="sheet-backdrop sheet-backdrop--animated" data-action="cancel-custom-card">
-      <section class="day-sheet custom-card-sheet cc-unslop-sheet" id="urp-custom-card-sheet" role="dialog" aria-modal="true" aria-label="Custom Card">
+      <section class="day-sheet custom-card-sheet cc-unslop-sheet ${isSlateShowcase ? 'is-slate-mode' : ''}" id="urp-custom-card-sheet" role="dialog" aria-modal="true" aria-label="Custom Card">
         <div class="sheet-drag-zone cc-sticky-chrome" data-sheet-drag>
           <div class="sheet-grabber"></div>
           <div class="day-sheet-header custom-card-header">
-            <button type="button" class="cc-header-btn is-cancel" data-action="cancel-custom-card">Batal</button>
+            <button type="button" class="cc-header-btn is-cancel" data-action="cancel-custom-card">${isSlateShowcase ? 'Tutup' : 'Batal'}</button>
             <div class="cc-header-titles">
               <h3 class="subpage-title">Custom Card</h3>
             </div>
-            <button type="button" class="cc-header-btn is-save" data-action="save-custom-card">Simpan</button>
+            <button type="button" class="cc-header-btn is-save ${isSlateShowcase ? 'is-save-pill' : ''}" data-action="save-custom-card">Simpan</button>
           </div>
         </div>
 
         <div class="cc-sticky-stage">
+          ${isSlateShowcase ? slateCarouselHtml : `
           ${allAccounts.length > 1 ? `
             <div class="wc-target-chips cc-wallet-pills" role="tablist" aria-label="Pilih dompet yang diatur">
               ${allAccounts.map((acc) => {
@@ -1120,8 +1275,10 @@ export function renderWalletManageSheet(domain, ui = {}) {
             <button type="button" class="cc-studio-tab ${activeCcTab === 'identity' ? 'is-active' : ''}" data-cc-tab="identity" role="tab" aria-selected="${activeCcTab === 'identity'}">Identitas</button>
             <button type="button" class="cc-studio-tab ${activeCcTab === 'order' ? 'is-active' : ''}" data-cc-tab="order" role="tab" aria-selected="${activeCcTab === 'order'}">Urutan</button>
           </div>
+          `}
         </div>
 
+        ${isSlateShowcase ? '' : `
         <div class="day-sheet-body custom-card-body">
           <div class="cc-studio-pane ${activeCcTab === 'appearance' ? 'is-active' : ''}" data-cc-pane="appearance">
             <div class="cc-sec-head">
@@ -1263,6 +1420,7 @@ export function renderWalletManageSheet(domain, ui = {}) {
             ` : ''}
           </div>
         </div>
+        `}
       </section>
     </div>
   `;

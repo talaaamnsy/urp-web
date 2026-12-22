@@ -24,6 +24,8 @@ import {
   renderStatsWidgetSheet,
   renderWalletCardsStack,
   renderWalletManageSheet,
+  renderSlateSkinCardsHtml,
+  renderSlateMiniSkinStrip,
   reorderStatsWidgetsInDraft,
   reorderWidgetsInDraft,
   resetHomeWidgetDraft,
@@ -78,6 +80,9 @@ import {
   MOTION_TIMINGS,
   runGlobalViewTransition,
   runSharedElementExpand,
+  runSharedElementCollapse,
+  captureCardSnapshot,
+  morphCardBetweenRects,
   bindUnifiedWidgetReorder,
   exitWidgetReorderSmoothly
 } from './ui/motion.js';
@@ -967,7 +972,8 @@ function bindTransactionsEvents(root) {
           ui = { ...ui, daySheetISO: btn.dataset.calDay, selectedCalDate: btn.dataset.calDay, monthPickerOpen: false };
           render();
         },
-        '.day-sheet'
+        '.day-sheet',
+        { originKey: 'cal-day', durationMs: 480 }
       );
     });
   });
@@ -975,8 +981,16 @@ function bindTransactionsEvents(root) {
   root.querySelectorAll('[data-action="close-day-sheet"]').forEach((el) => {
     el.addEventListener('click', (e) => {
       if (el.classList.contains('sheet-backdrop') && e.target !== el) return;
-      ui = { ...ui, daySheetISO: null };
-      render();
+      const sheetEl = root.querySelector('.day-sheet');
+      const finalize = () => {
+        ui = { ...ui, daySheetISO: null };
+        render();
+      };
+      if (!sheetEl || prefersReducedMotion()) {
+        finalize();
+        return;
+      }
+      runSharedElementCollapse(sheetEl, finalize, { originKey: 'cal-day', durationMs: 400 });
     });
   });
 
@@ -1927,8 +1941,7 @@ function navigateBack({ fromPopstate = false } = {}) {
     const restoredScroll = Number.isFinite(target.scrollTop)
       ? target.scrollTop
       : (Number(nextScrollMemory[targetKey]) || 0);
-    const mainEl = typeof document !== 'undefined' ? document.querySelector('#app .urp-main') : null;
-    runGlobalViewTransition(mainEl, () => {
+    const commitBack = () => {
       ui = {
         ...ui,
         ...target,
@@ -1947,7 +1960,16 @@ function navigateBack({ fromPopstate = false } = {}) {
       };
       render();
       return typeof document !== 'undefined' ? document.querySelector('#app .urp-main') : null;
-    });
+    };
+    const detailEl = typeof document !== 'undefined' && ui.activeSettingPage && ui.activeNav !== 'statistics'
+      ? document.querySelector('#app .settings-detail-pane')
+      : null;
+    if (detailEl && !target.activeSettingPage) {
+      runSharedElementCollapse(detailEl, commitBack, { originKey: 'settings-subpage', durationMs: 440 });
+      return true;
+    }
+    const mainEl = typeof document !== 'undefined' ? document.querySelector('#app .urp-main') : null;
+    runGlobalViewTransition(mainEl, commitBack);
     return true;
   }
   if (ui.activeSettingPage) {
@@ -2500,15 +2522,22 @@ function bindSettingsEvents(root) {
         await refreshReceipts({ includeDataUrls: targetPage === 'manage-receipts' });
         await refreshSyncUiState();
       }
-      navigateWithTransition({
-        activeSettingPage: targetPage,
-        backupStatus: null,
-        personalSaved: false,
-        notifTestStatus: null,
-        confirmResetData: false,
-        receiptSelectMode: false,
-        selectedReceiptIds: []
-      }, { scrollTop: 0 });
+      runSharedElementExpand(
+        btn,
+        () => {
+          navigateWithTransition({
+            activeSettingPage: targetPage,
+            backupStatus: null,
+            personalSaved: false,
+            notifTestStatus: null,
+            confirmResetData: false,
+            receiptSelectMode: false,
+            selectedReceiptIds: []
+          }, { immediate: true, scrollTop: 0 });
+        },
+        '.settings-detail-pane',
+        { originKey: 'settings-subpage', durationMs: 520 }
+      );
     });
   });
 
@@ -3982,8 +4011,8 @@ function bindWalletCardEvents(root) {
   }
   const frontCard = root.querySelector('.urp-wallet-card[data-depth="0"]');
   if (frontCard) {
-    const HOLD_DURATION_MS = WALLET_HOLD_DURATION_MS;
-    const HOLD_FLASH_MS = WALLET_HOLD_FLASH_MS;
+    const HOLD_DURATION_MS = 380;
+    const HOLD_FLASH_MS = 0;
     const HOLD_VISUAL_DELAY_MS = 130;
     const TAP_MAX_MS = 360;
     const stackEl = root.querySelector('.urp-wallet-stack');
@@ -4118,14 +4147,95 @@ function bindWalletCardEvents(root) {
       clearHold();
       triggerHaptic('medium');
       const wid = frontCard.dataset.walletCardId || null;
+      const snap = captureCardSnapshot(frontCard);
       ui = {
         ...ui,
         walletManageOpen: true,
         walletDetailId: null,
         editingWalletId: wid,
+        customCardViewMode: 'slate',
+        slateSkinTrayOpen: false,
+        slateSkinCat: 'all',
         customCardDraft: createCustomCardDraft(domain, wid)
       };
       render();
+      if (prefersReducedMotion() || !snap.rect || snap.rect.width <= 0 || snap.rect.height <= 0) return;
+      const sheetEl = root.querySelector('#urp-custom-card-sheet');
+      const activeVcard = root.querySelector('.cc-slate-vcard.is-active')
+        || (wid ? root.querySelector(`[data-slate-pick="${wid}"]`) : null);
+      if (activeVcard) activeVcard.style.visibility = 'hidden';
+      const backdropEl = sheetEl?.closest('.sheet-backdrop');
+      if (backdropEl && typeof backdropEl.animate === 'function') {
+        backdropEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'ease-out', fill: 'none' });
+      }
+      if (sheetEl && typeof sheetEl.animate === 'function') {
+        sheetEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out', fill: 'none' });
+      }
+      sheetEl?.querySelectorAll('.cc-sticky-chrome').forEach((el) => {
+        if (typeof el.animate !== 'function') return;
+        el.animate(
+          [
+            { opacity: 0, transform: 'translate3d(0, -10px, 0)' },
+            { opacity: 1, transform: 'translate3d(0, 0, 0)' }
+          ],
+          { duration: 320, delay: 110, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
+        );
+      });
+      const heroDelays = [
+        ['.cc-slate-hero-name', 170],
+        ['.cc-slate-hero-sub', 215]
+      ];
+      heroDelays.forEach(([sel, delay]) => {
+        const el = sheetEl?.querySelector(sel);
+        if (!el || typeof el.animate !== 'function') return;
+        el.animate(
+          [
+            { opacity: 0, transform: 'translate3d(0, 12px, 0)' },
+            { opacity: 1, transform: 'translate3d(0, 0, 0)' }
+          ],
+          { duration: 340, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
+        );
+      });
+      sheetEl?.querySelectorAll('.cc-slate-vcard:not(.is-active)').forEach((el) => {
+        if (typeof el.animate !== 'function') return;
+        const targetOp = el.style.opacity || '0.64';
+        el.animate([{ opacity: 0 }, { opacity: targetOp }], { duration: 360, delay: 220, easing: 'ease-out', fill: 'both' });
+      });
+      const dockEl = sheetEl?.querySelector('.cc-slate-bottom-dock');
+      if (dockEl && typeof dockEl.animate === 'function') {
+        dockEl.animate(
+          [
+            { opacity: 0, transform: 'translate3d(0, 14px, 0)' },
+            { opacity: 1, transform: 'translate3d(0, 0, 0)' }
+          ],
+          { duration: 360, delay: 220, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
+        );
+      }
+      if (activeVcard && typeof activeVcard.getBoundingClientRect === 'function') {
+        const runMorph = () => {
+          const track = root.querySelector('[data-slate-track]');
+          if (track) {
+            track.scrollLeft = Math.max(0, activeVcard.offsetLeft - (track.clientWidth - activeVcard.offsetWidth) / 2);
+          }
+          activeVcard.style.transform = 'none';
+          const toRect = activeVcard.getBoundingClientRect();
+          morphCardBetweenRects({
+            fromEl: frontCard,
+            fromRect: snap.rect,
+            fromStyle: snap.style,
+            fromSnapshotNode: snap.snapshotNode,
+            fromPartRects: snap.partRects,
+            toEl: activeVcard,
+            toRect,
+            durationMs: 560
+          });
+        };
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(runMorph);
+        } else {
+          runMorph();
+        }
+      }
     };
 
     frontCard.addEventListener('pointerdown', (e) => {
@@ -4142,77 +4252,16 @@ function bindWalletCardEvents(root) {
       pointerCaptured = false;
       currentProgress = 0;
 
-      syncPerimeterGeometry();
-      frontCard.classList.remove('is-charged');
+      frontCard.classList.remove('is-holding', 'is-charged');
       frontCard.dataset.holdProgress = '0';
       frontCard.dataset.holdTargetMs = String(HOLD_DURATION_MS);
 
-      if (prefersReducedMotion() || typeof requestAnimationFrame !== 'function') {
-        holdVisualTimer = setTimeout(() => {
-          if (!active || moved || longFired) return;
-          frontCard.classList.add('is-holding');
-        }, HOLD_VISUAL_DELAY_MS);
-        timer = setTimeout(() => {
-          if (!active || moved) return;
-          currentProgress = 1;
-          frontCard.classList.add('is-charged');
-          frontCard.dataset.holdProgress = '100';
-          openCustomCardForFront();
-        }, HOLD_DURATION_MS);
-        return;
-      }
-
-      const startTs = downTs;
-      lastBranchTs = startTs;
-      holdVisualTimer = setTimeout(() => {
+      timer = setTimeout(() => {
         if (!active || moved || longFired) return;
-        frontCard.classList.add('is-holding');
-      }, HOLD_VISUAL_DELAY_MS);
-      const stepHold = (nowTs) => {
-        if (!active || moved || longFired) return;
-        const elapsed = nowTs - startTs;
-        const p = Math.min(1, Math.max(0, elapsed / HOLD_DURATION_MS));
-        currentProgress = p;
-        if (elapsed >= HOLD_VISUAL_DELAY_MS) {
-          frontCard.classList.add('is-holding');
-          const visualP = Math.min(1, Math.max(0, (elapsed - HOLD_VISUAL_DELAY_MS) / (HOLD_DURATION_MS - HOLD_VISUAL_DELAY_MS)));
-          const offsetVal = (totalLen * (1 - visualP)).toFixed(2);
-          if (glowPath) glowPath.style.strokeDashoffset = offsetVal;
-          if (corePath) corePath.style.strokeDashoffset = offsetVal;
-          if (sparkPath) {
-            sparkPath.style.strokeDashoffset = offsetVal;
-            sparkPath.style.opacity = visualP > 0.02 ? '0.94' : '0';
-          }
-          if (totalLen > 0 && typeof corePath?.getPointAtLength === 'function') {
-            const pt = corePath.getPointAtLength(totalLen * visualP);
-            if (headDot) {
-              headDot.setAttribute('cx', pt.x.toFixed(1));
-              headDot.setAttribute('cy', pt.y.toFixed(1));
-              headDot.style.opacity = visualP > 0.02 ? '1' : '0';
-            }
-            if (branchPath && (nowTs - lastBranchTs >= 45 || visualP >= 0.99)) {
-              lastBranchTs = nowTs;
-              branchTick += 1;
-              branchPath.setAttribute('d', buildLightningBranchPath(pt.x, pt.y, cardW, cardH, branchTick));
-              branchPath.style.opacity = visualP > 0.04 ? '0.9' : '0';
-            }
-          }
-        }
-        frontCard.dataset.holdProgress = String(Math.round(p * 100));
-        if (p >= 1) {
-          for (const pEl of [glowPath, corePath, sparkPath]) {
-            if (pEl) pEl.style.strokeDashoffset = '0';
-          }
-          frontCard.classList.add('is-charged');
-          longFired = true;
-          flashTimer = setTimeout(() => {
-            openCustomCardForFront();
-          }, HOLD_FLASH_MS);
-          return;
-        }
-        rafId = requestAnimationFrame(stepHold);
-      };
-      rafId = requestAnimationFrame(stepHold);
+        currentProgress = 1;
+        frontCard.dataset.holdProgress = '100';
+        openCustomCardForFront();
+      }, HOLD_DURATION_MS);
     });
 
     const depth1Card = root.querySelector('.urp-wallet-card[data-depth="1"]');
@@ -4876,8 +4925,15 @@ function bindWalletCardEvents(root) {
           holdTimer = null;
           suppressClickUntil = Date.now() + 450;
           triggerHaptic('medium');
-          ui = { ...ui, homeWidgetReorder: false, widgetConfigOpen: true, widgetDraft: createHomeWidgetDraft(domain) };
-          render();
+          runSharedElementExpand(
+            card,
+            () => {
+              ui = { ...ui, homeWidgetReorder: false, widgetConfigOpen: true, widgetDraft: createHomeWidgetDraft(domain) };
+              render();
+            },
+            '#urp-widget-config-sheet',
+            { originKey: 'home-widget', durationMs: 520 }
+          );
         }, 520);
       });
 
@@ -4915,35 +4971,17 @@ function bindWalletCardEvents(root) {
   const closeWidgetConfigSmooth = () => {
     if (wgClosing) return;
     const sheetEl = root.querySelector('#urp-widget-config-sheet');
-    const backdropEl = sheetEl?.closest('.sheet-backdrop');
     const finalize = () => {
       wgClosing = false;
       ui = { ...ui, widgetConfigOpen: false, widgetDraft: null };
       render();
     };
-    if (!sheetEl || prefersReducedMotion() || typeof sheetEl.animate !== 'function') {
+    if (!sheetEl || prefersReducedMotion()) {
       finalize();
       return;
     }
     wgClosing = true;
-    const anims = [
-      sheetEl.animate(
-        [
-          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
-          { transform: 'translate3d(0, 32px, 0)', opacity: 0 }
-        ],
-        { duration: 170, easing: 'cubic-bezier(0.32, 0.04, 0.56, 1)', fill: 'forwards' }
-      )
-    ];
-    if (backdropEl && typeof backdropEl.animate === 'function') {
-      anims.push(
-        backdropEl.animate(
-          [{ opacity: 1 }, { opacity: 0 }],
-          { duration: 150, easing: 'ease-out', fill: 'forwards' }
-        )
-      );
-    }
-    Promise.all(anims.map((a) => a.finished.catch(() => {}))).then(finalize);
+    runSharedElementCollapse(sheetEl, finalize, { originKey: 'home-widget', durationMs: 440 });
   };
 
   const refreshWidgetConfigInPlace = ({ animatePreview = false } = {}) => {
@@ -5586,7 +5624,7 @@ function bindWalletCardEvents(root) {
   root.querySelectorAll('[data-action="open-wallet-manage"]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const wid = btn.dataset.walletTarget || ui.editingWalletId || null;
-      const sourceCard = btn.closest('.urp-wallet-stage')?.querySelector('.urp-wallet-card.is-front') || btn;
+      const sourceCard = btn.closest('.urp-wallet-stage')?.querySelector('.urp-wallet-card[data-depth="0"]') || btn;
       runSharedElementExpand(
         sourceCard,
         () => {
@@ -5595,12 +5633,390 @@ function bindWalletCardEvents(root) {
             walletManageOpen: true,
             walletDetailId: null,
             editingWalletId: wid,
+            customCardViewMode: btn.closest('.urp-wallet-stage') ? 'slate' : 'studio',
             customCardDraft: createCustomCardDraft(domain, wid)
           };
           render();
         },
-        '.urp-modal-card'
+        '#urp-custom-card-sheet',
+        { originKey: 'wallet-card', durationMs: 300 }
       );
+    });
+  });
+
+  const animateSlateBuildUp = (sheetEl, { includeBackdrop = true } = {}) => {
+    if (!sheetEl || prefersReducedMotion()) return;
+    if (includeBackdrop) {
+      const backdropEl = sheetEl.closest('.sheet-backdrop');
+      if (backdropEl && typeof backdropEl.animate === 'function') {
+        backdropEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'ease-out', fill: 'none' });
+      }
+      if (typeof sheetEl.animate === 'function') {
+        sheetEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out', fill: 'none' });
+      }
+    }
+    sheetEl.querySelectorAll('.cc-sticky-chrome').forEach((el) => {
+      if (typeof el.animate !== 'function') return;
+      el.animate(
+        [
+          { opacity: 0, transform: 'translate3d(0, -10px, 0)' },
+          { opacity: 1, transform: 'translate3d(0, 0, 0)' }
+        ],
+        { duration: 320, delay: 110, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
+      );
+    });
+    [
+      ['.cc-slate-hero-name', 170],
+      ['.cc-slate-hero-sub', 215]
+    ].forEach(([sel, delay]) => {
+      const el = sheetEl.querySelector(sel);
+      if (!el || typeof el.animate !== 'function') return;
+      el.animate(
+        [
+          { opacity: 0, transform: 'translate3d(0, 12px, 0)' },
+          { opacity: 1, transform: 'translate3d(0, 0, 0)' }
+        ],
+        { duration: 340, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
+      );
+    });
+    sheetEl.querySelectorAll('.cc-slate-vcard:not(.is-active)').forEach((el) => {
+      if (typeof el.animate !== 'function') return;
+      const targetOp = el.style.opacity || '0.64';
+      el.animate([{ opacity: 0 }, { opacity: targetOp }], { duration: 360, delay: 220, easing: 'ease-out', fill: 'both' });
+    });
+    const dockEl = sheetEl.querySelector('.cc-slate-bottom-dock');
+    if (dockEl && typeof dockEl.animate === 'function') {
+      dockEl.animate(
+        [
+          { opacity: 0, transform: 'translate3d(0, 14px, 0)' },
+          { opacity: 1, transform: 'translate3d(0, 0, 0)' }
+        ],
+        { duration: 360, delay: 220, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
+      );
+    }
+  };
+
+  const animateStudioBuildUp = (sheetEl) => {
+    if (!sheetEl || prefersReducedMotion()) return;
+    [
+      ['.cc-inline-stats', 110],
+      ['.cc-wallet-pills', 160],
+      ['.cc-studio-tabs', 210]
+    ].forEach(([sel, delay]) => {
+      const el = sheetEl.querySelector(sel);
+      if (!el || typeof el.animate !== 'function') return;
+      el.animate(
+        [
+          { transform: 'translate3d(0, 16px, 0)', opacity: 0 },
+          { transform: 'translate3d(0, 0, 0)', opacity: 1 }
+        ],
+        { duration: 360, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
+      );
+    });
+    const bodyEl = sheetEl.querySelector('.custom-card-body');
+    if (bodyEl?.children) {
+      Array.from(bodyEl.children).forEach((child, idx) => {
+        if (typeof child.animate !== 'function') return;
+        const delay = Math.min(460, 250 + idx * 42);
+        child.animate(
+          [
+            { transform: 'translate3d(0, 16px, 0)', opacity: 0 },
+            { transform: 'translate3d(0, 0, 0)', opacity: 1 }
+          ],
+          { duration: 360, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
+        );
+      });
+    }
+  };
+
+  const performSlateMorphToStudio = (targetId) => {
+    const activeVcard = root.querySelector('.cc-slate-vcard.is-active')
+      || root.querySelector(`[data-slate-pick="${targetId}"]`);
+    const snap = captureCardSnapshot(activeVcard);
+    ui = {
+      ...ui,
+      customCardViewMode: 'studio',
+      editingWalletId: targetId,
+      customCardDraft: createCustomCardDraft(domain, targetId)
+    };
+    render();
+    if (!snap.rect || snap.rect.width <= 0 || snap.rect.height <= 0 || prefersReducedMotion()) return;
+    const sheetEl = root.querySelector('#urp-custom-card-sheet');
+    const previewEl = root.querySelector('#urp-cc-live-preview');
+    if (previewEl && typeof previewEl.getBoundingClientRect === 'function') {
+      const toRect = previewEl.getBoundingClientRect();
+      morphCardBetweenRects({
+        fromEl: activeVcard,
+        fromRect: snap.rect,
+        fromStyle: snap.style,
+        fromSnapshotNode: snap.snapshotNode,
+        fromPartRects: snap.partRects,
+        toEl: previewEl,
+        toRect,
+        durationMs: 540
+      });
+    }
+    animateStudioBuildUp(sheetEl);
+  };
+
+  const performStudioMorphToSlate = () => {
+    const previewEl = root.querySelector('#urp-cc-live-preview');
+    const snap = captureCardSnapshot(previewEl);
+    const wid = ui.editingWalletId || null;
+    ui = { ...ui, customCardViewMode: 'slate' };
+    render();
+    if (!snap.rect || snap.rect.width <= 0 || snap.rect.height <= 0 || prefersReducedMotion()) return;
+    const sheetEl = root.querySelector('#urp-custom-card-sheet');
+    const activeVcard = root.querySelector('.cc-slate-vcard.is-active')
+      || (wid ? root.querySelector(`[data-slate-pick="${wid}"]`) : null);
+    if (activeVcard) activeVcard.style.visibility = 'hidden';
+    animateSlateBuildUp(sheetEl, { includeBackdrop: false });
+    if (activeVcard && typeof activeVcard.getBoundingClientRect === 'function') {
+      const runMorph = () => {
+        const track = root.querySelector('[data-slate-track]');
+        if (track) {
+          track.scrollLeft = Math.max(0, activeVcard.offsetLeft - (track.clientWidth - activeVcard.offsetWidth) / 2);
+        }
+        activeVcard.style.transform = 'none';
+        const toRect = activeVcard.getBoundingClientRect();
+        morphCardBetweenRects({
+          fromEl: previewEl,
+          fromRect: snap.rect,
+          fromStyle: snap.style,
+          fromSnapshotNode: snap.snapshotNode,
+          fromPartRects: snap.partRects,
+          toEl: activeVcard,
+          toRect,
+          durationMs: 540
+        });
+      };
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(runMorph);
+      } else {
+        runMorph();
+      }
+    }
+  };
+
+  root.querySelector('[data-action="toggle-slate-carousel"]')?.addEventListener('click', () => {
+    triggerHaptic('light');
+    if (ui.customCardViewMode === 'slate') {
+      performSlateMorphToStudio(ui.editingWalletId);
+    } else {
+      performStudioMorphToSlate();
+    }
+  });
+
+  const slateTrack = root.querySelector('[data-slate-track]');
+
+  const commitSlateSkinDraft = (kind, skinId) => {
+    const activeId = ui.editingWalletId || (domain.accounts || [])[0]?.id;
+    const acc = (domain.accounts || []).find((a) => a.id === activeId);
+    if (!acc) return;
+    const draft = ui.customCardDraft || createCustomCardDraft(domain, activeId);
+    const prevW = draft.walletsDraft?.[activeId] || { name: acc.name, styleId: resolveWalletCardStyle(domain.settings?.walletCardStyle) };
+    let patch = null;
+    if (kind === 'art') {
+      patch = { cardArtId: skinId };
+    } else if (kind === 'metal') {
+      const p = METAL_CARD_PALETTES.find((item) => item.id === skinId);
+      if (p) {
+        patch = {
+          cardArtId: '',
+          styleId: p.styleId,
+          cardPattern: p.pattern,
+          cardCustomBg: p.bg,
+          cardGlowColor: p.glow,
+          cardGlowPos: p.glowPos || 'top-right'
+        };
+      }
+    }
+    if (!patch) return;
+    ui = {
+      ...ui,
+      customCardDraft: {
+        ...draft,
+        walletsDraft: {
+          ...draft.walletsDraft,
+          [activeId]: { ...prevW, ...patch }
+        }
+      }
+    };
+  };
+
+  let slateActiveKey = '';
+  let slateIgnoreScrollUntil = 0;
+  let slateRafId = null;
+
+  const syncSlateMiniStripActive = (key, { scrollIntoView = false } = {}) => {
+    const stripEl = root.querySelector('[data-slate-skin-strip]');
+    if (!stripEl) return;
+    let matched = null;
+    stripEl.querySelectorAll('.cc-mini-vcard').forEach((el) => {
+      const act = el.dataset.slateMiniKey === key;
+      el.classList.toggle('is-active', act);
+      el.setAttribute('aria-pressed', String(act));
+      if (act) matched = el;
+    });
+    if (scrollIntoView && matched && typeof matched.scrollIntoView === 'function') {
+      matched.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  };
+
+  const applySlatePerspective = () => {
+    slateRafId = null;
+    if (!slateTrack) return;
+    const vcards = Array.from(slateTrack.querySelectorAll('.cc-slate-vcard'));
+    if (!vcards.length) return;
+    const centerTrack = slateTrack.scrollLeft + slateTrack.clientWidth / 2;
+    let bestCard = null;
+    let bestAbs = Infinity;
+
+    for (const card of vcards) {
+      const centerCard = card.offsetLeft + card.offsetWidth / 2;
+      const deltaPx = centerCard - centerTrack;
+      const absPx = Math.abs(deltaPx);
+      if (absPx < bestAbs) {
+        bestAbs = absPx;
+        bestCard = card;
+      }
+      if (absPx > 560) continue;
+      const d = Math.max(-1.2, Math.min(1.2, deltaPx / 250));
+      const absD = Math.abs(d);
+      if (!prefersReducedMotion()) {
+        card.style.transform = `perspective(900px) translate3d(0, ${(absD * 12).toFixed(1)}px, ${(-absD * 40).toFixed(1)}px) rotateY(${(-d * 10).toFixed(2)}deg) scale(${(1 - absD * 0.10).toFixed(3)})`;
+        card.style.opacity = String(Math.max(0.48, 1 - absD * 0.34).toFixed(3));
+      }
+    }
+
+    if (bestCard && Date.now() >= slateIgnoreScrollUntil) {
+      const nextKey = bestCard.dataset.slateSkinKey || '';
+      if (nextKey && nextKey !== slateActiveKey) {
+        slateActiveKey = nextKey;
+        vcards.forEach((c) => {
+          const act = c === bestCard;
+          c.classList.toggle('is-active', act);
+          c.setAttribute('aria-pressed', String(act));
+        });
+        const titleEl = root.querySelector('[data-slate-skin-title]');
+        if (titleEl) titleEl.textContent = bestCard.dataset.slateSkinName || '';
+        commitSlateSkinDraft(bestCard.dataset.slateSkinKind, bestCard.dataset.slateSkinId);
+        syncSlateMiniStripActive(nextKey, { scrollIntoView: true });
+      }
+    }
+  };
+
+  const scheduleSlate = () => {
+    if (slateRafId !== null) return;
+    slateRafId = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(applySlatePerspective) : (applySlatePerspective(), null);
+  };
+
+  const centerActiveSlateCard = (behavior = 'auto') => {
+    if (!slateTrack) return;
+    const targetCard = slateTrack.querySelector('.cc-slate-vcard.is-active') || slateTrack.querySelector('.cc-slate-vcard');
+    if (!targetCard) return;
+    slateActiveKey = targetCard.dataset.slateSkinKey || '';
+    const targetLeft = Math.max(0, targetCard.offsetLeft - (slateTrack.clientWidth - targetCard.offsetWidth) / 2);
+    if (behavior === 'smooth') {
+      slateIgnoreScrollUntil = Date.now() + 420;
+      slateTrack.scrollTo({ left: targetLeft, behavior: 'smooth' });
+    } else {
+      slateTrack.scrollLeft = targetLeft;
+    }
+  };
+
+  if (slateTrack) {
+    slateTrack.addEventListener('scroll', scheduleSlate, { passive: true });
+    centerActiveSlateCard('auto');
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        centerActiveSlateCard('auto');
+        applySlatePerspective();
+      });
+    } else {
+      applySlatePerspective();
+    }
+  }
+
+  const bindSlateSkinStripItems = () => {
+    const stripEl = root.querySelector('[data-slate-skin-strip]');
+    if (!stripEl || !slateTrack) return;
+    stripEl.querySelectorAll('.cc-mini-vcard').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.slateMiniKey || '';
+        const targetCard = key ? slateTrack.querySelector(`.cc-slate-vcard[data-slate-skin-key="${key}"]`) : null;
+        if (!targetCard) return;
+        slateActiveKey = key;
+        slateTrack.querySelectorAll('.cc-slate-vcard').forEach((c) => {
+          const act = c === targetCard;
+          c.classList.toggle('is-active', act);
+          c.setAttribute('aria-pressed', String(act));
+        });
+        syncSlateMiniStripActive(key, { scrollIntoView: false });
+        const titleEl = root.querySelector('[data-slate-skin-title]');
+        if (titleEl) titleEl.textContent = targetCard.dataset.slateSkinName || btn.dataset.skinName || '';
+        commitSlateSkinDraft(targetCard.dataset.slateSkinKind, targetCard.dataset.slateSkinId);
+        const targetLeft = Math.max(0, targetCard.offsetLeft - (slateTrack.clientWidth - targetCard.offsetWidth) / 2);
+        slateIgnoreScrollUntil = Date.now() + 420;
+        slateTrack.scrollTo({ left: targetLeft, behavior: 'smooth' });
+        triggerHaptic('selection');
+      });
+    });
+  };
+  bindSlateSkinStripItems();
+
+  const bindSlateCardTaps = () => {
+    if (!slateTrack) return;
+    slateTrack.querySelectorAll('.cc-slate-vcard').forEach((cardBtn) => {
+      cardBtn.addEventListener('click', () => {
+        const key = cardBtn.dataset.slateSkinKey || '';
+        if (!key || key === slateActiveKey) return;
+        slateActiveKey = key;
+        slateTrack.querySelectorAll('.cc-slate-vcard').forEach((c) => {
+          const act = c === cardBtn;
+          c.classList.toggle('is-active', act);
+          c.setAttribute('aria-pressed', String(act));
+        });
+        syncSlateMiniStripActive(key, { scrollIntoView: true });
+        const titleEl = root.querySelector('[data-slate-skin-title]');
+        if (titleEl) titleEl.textContent = cardBtn.dataset.slateSkinName || '';
+        commitSlateSkinDraft(cardBtn.dataset.slateSkinKind, cardBtn.dataset.slateSkinId);
+        const targetLeft = Math.max(0, cardBtn.offsetLeft - (slateTrack.clientWidth - cardBtn.offsetWidth) / 2);
+        slateIgnoreScrollUntil = Date.now() + 420;
+        slateTrack.scrollTo({ left: targetLeft, behavior: 'smooth' });
+        triggerHaptic('selection');
+      });
+    });
+  };
+  bindSlateCardTaps();
+
+  root.querySelectorAll('[data-slate-skin-cat]').forEach((catBtn) => {
+    catBtn.addEventListener('click', () => {
+      const nextCat = catBtn.dataset.slateSkinCat || 'all';
+      ui = { ...ui, slateSkinCat: nextCat };
+      root.querySelectorAll('[data-slate-skin-cat]').forEach((b) => b.classList.toggle('is-active', b === catBtn));
+      const activeId = ui.editingWalletId || (domain.accounts || [])[0]?.id;
+      const acc = (domain.accounts || []).find((a) => a.id === activeId);
+      if (!acc) return;
+      const wDraft = ui.customCardDraft?.walletsDraft?.[activeId] || { name: acc.name, styleId: resolveWalletCardStyle(domain.settings?.walletCardStyle) };
+      const currency = domain.settings?.currency || 'IDR';
+      const app = resolveCardAppearance(domain, acc, wDraft);
+      if (slateTrack) {
+        slateTrack.innerHTML = renderSlateSkinCardsHtml(domain, acc, wDraft, currency, nextCat);
+        bindSlateCardTaps();
+        centerActiveSlateCard('auto');
+        applySlatePerspective();
+        const activeCard = slateTrack.querySelector('.cc-slate-vcard.is-active');
+        const titleEl = root.querySelector('[data-slate-skin-title]');
+        if (titleEl && activeCard) titleEl.textContent = activeCard.dataset.slateSkinName || '';
+      }
+      const stripEl = root.querySelector('[data-slate-skin-strip]');
+      if (stripEl) {
+        stripEl.innerHTML = renderSlateMiniSkinStrip(nextCat, app);
+        bindSlateSkinStripItems();
+        syncSlateMiniStripActive(slateActiveKey, { scrollIntoView: true });
+      }
+      triggerHaptic('selection');
     });
   });
 
@@ -5608,35 +6024,66 @@ function bindWalletCardEvents(root) {
   const closeCustomCardSheetSmooth = () => {
     if (ccClosing) return;
     const sheetEl = root.querySelector('#urp-custom-card-sheet');
-    const backdropEl = sheetEl?.closest('.sheet-backdrop');
     const finalize = () => {
       ccClosing = false;
-      ui = { ...ui, walletManageOpen: false, walletDetailId: null, customCardDraft: null };
+      ui = { ...ui, walletManageOpen: false, walletDetailId: null, customCardDraft: null, customCardViewMode: 'studio', slateSkinTrayOpen: false, slateSkinCat: 'all' };
       render();
     };
-    if (!sheetEl || prefersReducedMotion() || typeof sheetEl.animate !== 'function') {
+    if (!sheetEl || prefersReducedMotion()) {
       finalize();
       return;
     }
     ccClosing = true;
-    const anims = [
-      sheetEl.animate(
-        [
-          { transform: 'translate3d(0, 0, 0)', opacity: 1 },
-          { transform: 'translate3d(0, 32px, 0)', opacity: 0 }
-        ],
-        { duration: 170, easing: 'cubic-bezier(0.32, 0.04, 0.56, 1)', fill: 'forwards' }
-      )
-    ];
-    if (backdropEl && typeof backdropEl.animate === 'function') {
-      anims.push(
-        backdropEl.animate(
-          [{ opacity: 1 }, { opacity: 0 }],
-          { duration: 150, easing: 'ease-out', fill: 'forwards' }
-        )
-      );
+    const sourceCard = sheetEl.classList.contains('is-slate-mode')
+      ? sheetEl.querySelector('.cc-slate-vcard.is-active')
+      : sheetEl.querySelector('#urp-cc-live-preview');
+    const homeCard = root.querySelector('.urp-wallet-card[data-depth="0"]');
+    if (
+      sourceCard &&
+      homeCard &&
+      typeof sourceCard.getBoundingClientRect === 'function' &&
+      typeof homeCard.getBoundingClientRect === 'function'
+    ) {
+      const snap = captureCardSnapshot(sourceCard);
+      const toRect = homeCard.getBoundingClientRect();
+      if (snap.rect && snap.rect.width > 0 && snap.rect.height > 0 && toRect.width > 0 && toRect.height > 0) {
+        const backdropEl = sheetEl.closest('.sheet-backdrop');
+        sheetEl.querySelectorAll(
+          '.cc-slate-hero, .cc-slate-bottom-dock, .cc-sticky-chrome, .cc-slate-vcard:not(.is-active), .cc-inline-stats, .cc-wallet-pills, .cc-studio-tabs, .custom-card-body'
+        ).forEach((el) => {
+          if (typeof el.animate === 'function') {
+            el.animate(
+              [
+                { transform: 'translate3d(0, 0, 0)', opacity: 1 },
+                { transform: 'translate3d(0, 10px, 0)', opacity: 0 }
+              ],
+              { duration: 200, easing: 'ease-out', fill: 'forwards' }
+            );
+          }
+        });
+        if (backdropEl && typeof backdropEl.animate === 'function') {
+          backdropEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-out', fill: 'forwards' });
+        }
+        sourceCard.style.visibility = 'hidden';
+        morphCardBetweenRects({
+          fromEl: sourceCard,
+          fromRect: snap.rect,
+          fromStyle: snap.style,
+          fromSnapshotNode: snap.snapshotNode,
+          fromPartRects: snap.partRects,
+          toEl: homeCard,
+          toRect,
+          durationMs: 460,
+          onDone: finalize
+        });
+        return;
+      }
     }
-    Promise.all(anims.map((a) => a.finished.catch(() => {}))).then(finalize);
+    runSharedElementCollapse(sheetEl, finalize, {
+      originKey: 'wallet-card',
+      fallbackSelector: '.urp-wallet-card[data-depth="0"]',
+      durationMs: 420
+    });
   };
 
   const ccBackdrop = root.querySelector('.sheet-backdrop[data-action="cancel-custom-card"]');
@@ -5770,11 +6217,10 @@ function bindWalletCardEvents(root) {
       };
       if (typeof window !== 'undefined') window.__urpCardAnimOverride = '';
       domain = nextDomain;
-      ui = { ...ui, walletManageOpen: false, walletDetailId: null, customCardDraft: null };
       await persistDomain();
       triggerHaptic('success');
       showStatusToast('Custom Card disimpan');
-      render();
+      closeCustomCardSheetSmooth();
     });
 
     ccSheet.querySelectorAll('[data-pick-wallet-type]').forEach((btn) => {

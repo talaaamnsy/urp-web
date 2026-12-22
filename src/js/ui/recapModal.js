@@ -217,8 +217,9 @@ export function renderMonthlyReceiptModal(domain, ui = {}) {
   return `
     <div class="sheet-backdrop sheet-backdrop--centered urp-recap-backdrop" data-action="close-monthly-receipt">
       <div class="urp-recap-shell" role="dialog" aria-modal="true" aria-label="Struk Rekap Bulanan">
+        <div class="urp-printer-slot" aria-hidden="true"><span></span></div>
         <div class="urp-recap-scroll">
-          <article class="urp-receipt-paper" data-monthly-receipt-paper>
+          <article class="urp-receipt-paper is-printing" data-monthly-receipt-paper>
             <div class="urp-receipt-edge is-top" aria-hidden="true"></div>
 
             <div class="urp-receipt-head">
@@ -317,6 +318,7 @@ export function renderMonthlyReceiptModal(domain, ui = {}) {
             <div class="urp-receipt-rule" aria-hidden="true"></div>
 
             <div class="urp-receipt-barcode-wrap">
+              <div class="urp-receipt-ink-stamp" aria-hidden="true">TERCATAT</div>
               <svg class="urp-receipt-barcode" viewBox="0 0 ${barcodeSvgWidth} 32" width="180" height="32" aria-hidden="true">
                 ${barcodeRects}
               </svg>
