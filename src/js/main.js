@@ -4163,78 +4163,33 @@ function bindWalletCardEvents(root) {
       const sheetEl = root.querySelector('#urp-custom-card-sheet');
       const activeVcard = root.querySelector('.cc-slate-vcard.is-active')
         || (wid ? root.querySelector(`[data-slate-pick="${wid}"]`) : null);
-      if (activeVcard) activeVcard.style.visibility = 'hidden';
       const backdropEl = sheetEl?.closest('.sheet-backdrop');
       if (backdropEl && typeof backdropEl.animate === 'function') {
-        backdropEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'ease-out', fill: 'none' });
+        backdropEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out', fill: 'none' });
       }
-      if (sheetEl && typeof sheetEl.animate === 'function') {
-        sheetEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out', fill: 'none' });
-      }
-      sheetEl?.querySelectorAll('.cc-sticky-chrome').forEach((el) => {
+      sheetEl?.querySelectorAll('.cc-slate-hero, .cc-slate-bottom-dock').forEach((el) => {
         if (typeof el.animate !== 'function') return;
-        el.animate(
-          [
-            { opacity: 0, transform: 'translate3d(0, -10px, 0)' },
-            { opacity: 1, transform: 'translate3d(0, 0, 0)' }
-          ],
-          { duration: 320, delay: 110, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
-        );
-      });
-      const heroDelays = [
-        ['.cc-slate-hero-name', 170],
-        ['.cc-slate-hero-sub', 215]
-      ];
-      heroDelays.forEach(([sel, delay]) => {
-        const el = sheetEl?.querySelector(sel);
-        if (!el || typeof el.animate !== 'function') return;
         el.animate(
           [
             { opacity: 0, transform: 'translate3d(0, 12px, 0)' },
             { opacity: 1, transform: 'translate3d(0, 0, 0)' }
           ],
-          { duration: 340, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
+          { duration: 260, delay: 60, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' }
         );
       });
-      [activeVcard?.previousElementSibling, activeVcard?.nextElementSibling].forEach((el) => {
-        if (!el || typeof el.animate !== 'function') return;
-        const targetOp = el.style.opacity || '0.68';
-        el.animate([{ opacity: 0 }, { opacity: targetOp }], { duration: 300, delay: 180, easing: 'ease-out', fill: 'both' });
-      });
-      const dockEl = sheetEl?.querySelector('.cc-slate-bottom-dock');
-      if (dockEl && typeof dockEl.animate === 'function') {
-        dockEl.animate(
-          [
-            { opacity: 0, transform: 'translate3d(0, 14px, 0)' },
-            { opacity: 1, transform: 'translate3d(0, 0, 0)' }
-          ],
-          { duration: 360, delay: 220, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
-        );
-      }
       if (activeVcard && typeof activeVcard.getBoundingClientRect === 'function') {
-        const runMorph = () => {
-          const track = root.querySelector('[data-slate-track]');
-          if (track) {
-            track.scrollLeft = Math.max(0, activeVcard.offsetLeft - (track.clientWidth - activeVcard.offsetWidth) / 2);
-          }
-          activeVcard.style.transform = 'none';
-          const toRect = activeVcard.getBoundingClientRect();
-          morphCardBetweenRects({
-            fromEl: frontCard,
-            fromRect: snap.rect,
-            fromStyle: snap.style,
-            fromSnapshotNode: snap.snapshotNode,
-            fromPartRects: snap.partRects,
-            toEl: activeVcard,
-            toRect,
-            durationMs: 560
-          });
-        };
-        if (typeof requestAnimationFrame === 'function') {
-          requestAnimationFrame(runMorph);
-        } else {
-          runMorph();
+        const track = root.querySelector('[data-slate-track]');
+        if (track) {
+          track.scrollLeft = Math.max(0, activeVcard.offsetLeft - (track.clientWidth - activeVcard.offsetWidth) / 2);
         }
+        const toRect = activeVcard.getBoundingClientRect();
+        morphCardBetweenRects({
+          fromEl: frontCard,
+          fromRect: snap.rect,
+          toEl: activeVcard,
+          toRect,
+          durationMs: 380
+        });
       }
     };
 
@@ -5897,19 +5852,10 @@ function bindWalletCardEvents(root) {
     let bestAbs = Infinity;
 
     for (const card of vcards) {
-      const centerCard = card.offsetLeft + card.offsetWidth / 2;
-      const deltaPx = centerCard - centerTrack;
-      const absPx = Math.abs(deltaPx);
+      const absPx = Math.abs((card.offsetLeft + card.offsetWidth / 2) - centerTrack);
       if (absPx < bestAbs) {
         bestAbs = absPx;
         bestCard = card;
-      }
-      if (absPx > 560) continue;
-      const d = Math.max(-1.2, Math.min(1.2, deltaPx / 250));
-      const absD = Math.abs(d);
-      if (!prefersReducedMotion()) {
-        card.style.transform = `translate3d(0, ${(absD * 10).toFixed(1)}px, 0) scale(${(1 - absD * 0.09).toFixed(3)})`;
-        card.style.opacity = String(Math.max(0.50, 1 - absD * 0.34).toFixed(3));
       }
     }
 
@@ -5930,9 +5876,10 @@ function bindWalletCardEvents(root) {
     }
   };
 
+  let slateScrollTimer = null;
   const scheduleSlate = () => {
-    if (slateRafId !== null) return;
-    slateRafId = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(applySlatePerspective) : (applySlatePerspective(), null);
+    if (slateScrollTimer) clearTimeout(slateScrollTimer);
+    slateScrollTimer = setTimeout(applySlatePerspective, 70);
   };
 
   const centerActiveSlateCard = (behavior = 'auto') => {
@@ -6091,18 +6038,16 @@ function bindWalletCardEvents(root) {
           }
         });
         if (backdropEl && typeof backdropEl.animate === 'function') {
-          backdropEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 280, easing: 'ease-out', fill: 'forwards' });
+          backdropEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-out', fill: 'forwards' });
         }
-        sourceCard.style.visibility = 'hidden';
+        sourceCard.style.opacity = '0';
         morphCardBetweenRects({
           fromEl: sourceCard,
           fromRect: snap.rect,
-          fromStyle: snap.style,
-          fromSnapshotNode: snap.snapshotNode,
-          fromPartRects: snap.partRects,
           toEl: homeCard,
           toRect,
-          durationMs: 460,
+          reverse: true,
+          durationMs: 300,
           onDone: finalize
         });
         return;

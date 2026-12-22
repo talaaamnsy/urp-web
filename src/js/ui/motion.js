@@ -568,65 +568,26 @@ const CARD_PART_COPY_PROPS = [
 ];
 
 /**
- * Capture viewport rect, computed card surface style, an ID-free DOM clone,
- * and semantic inner part rects (icon, chip, type, name, balance) for lockstep FLIP morph.
+ * Lightweight viewport rect snapshot for pure-GPU FLIP card morphs.
  */
-export function captureCardSnapshot(el, win = globalThis) {
+export function captureCardSnapshot(el) {
   if (!el || typeof el.getBoundingClientRect !== 'function') {
     return { rect: null, style: null, snapshotNode: null, partRects: {} };
   }
-  const rect = el.getBoundingClientRect();
-  let style = null;
-  if (typeof win?.getComputedStyle === 'function') {
-    try {
-      const cs = win.getComputedStyle(el);
-      style = {
-        background: cs.background,
-        backgroundColor: cs.backgroundColor,
-        backgroundImage: cs.backgroundImage,
-        border: cs.border,
-        borderRadius: cs.borderRadius
-      };
-    } catch {
-      style = null;
-    }
-  }
-  const partRects = {};
-  if (typeof el.querySelector === 'function') {
-    for (const part of CARD_MORPH_PARTS) {
-      const partEl = el.querySelector(part.selector);
-      if (partEl && typeof partEl.getBoundingClientRect === 'function') {
-        const pr = partEl.getBoundingClientRect();
-        if (pr.width > 0 && pr.height > 0) {
-          partRects[part.key] = pr;
-        }
-      }
-    }
-  }
-  let snapshotNode = null;
-  if (typeof el.cloneNode === 'function') {
-    try {
-      snapshotNode = stripIdsAndNormalizeLayer(el.cloneNode(true));
-    } catch {
-      snapshotNode = null;
-    }
-  }
-  return { rect, style, snapshotNode, partRects };
+  return { rect: el.getBoundingClientRect(), style: null, snapshotNode: null, partRects: {} };
 }
 
 /**
- * Shared-element fixed-layer dual-layer box-morph between exact viewport rects
- * with synchronized inner-part FLIP morph (icon, chip, type, name, balance).
+ * 100% GPU-composited pure-FLIP card morph (transform + opacity only).
+ * Zero layout reflow, zero visibility:hidden texture drop, zero multi-ghost DOM churn.
  */
 export function morphCardBetweenRects({
   fromEl = null,
   fromRect = null,
   toEl = null,
   toRect = null,
-  fromStyle = null,
-  fromSnapshotNode = null,
-  fromPartRects = null,
-  durationMs = 540,
+  reverse = false,
+  durationMs = 380,
   onDone = null,
   win = globalThis
 } = {}) {
@@ -634,7 +595,6 @@ export function morphCardBetweenRects({
   const finishCallback = typeof onDone === 'function' ? onDone : null;
   if (
     prefersReducedMotion(win) ||
-    !doc?.body ||
     !fromRect ||
     !toRect ||
     fromRect.width <= 0 ||
@@ -642,265 +602,86 @@ export function morphCardBetweenRects({
     toRect.width <= 0 ||
     toRect.height <= 0
   ) {
-    if (toEl?.style) toEl.style.visibility = '';
     finishCallback?.();
     return;
   }
 
-  const getStyle = (el) => {
-    if (!el || typeof win?.getComputedStyle !== 'function') return null;
+  const dx = (fromRect.left + fromRect.width / 2) - (toRect.left + toRect.width / 2);
+  const dy = (fromRect.top + fromRect.height / 2) - (toRect.top + toRect.height / 2);
+
+  // Close/reverse flight: animate 1 lightweight clone of fromEl shrinking onto home target
+  if (reverse && fromEl && doc?.body && typeof fromEl.cloneNode === 'function') {
+    let ghost = null;
     try {
-      return win.getComputedStyle(el);
+      ghost = fromEl.cloneNode(true);
     } catch {
-      return null;
+      ghost = null;
     }
-  };
-
-  const toCs = getStyle(toEl);
-  const fromCs = fromStyle || getStyle(fromEl?.isConnected ? fromEl : null) || toCs;
-  const toRadius = toCs?.borderRadius || fromCs?.borderRadius || '22px';
-  const toShadow = toCs?.boxShadow && toCs.boxShadow !== 'none'
-    ? toCs.boxShadow
-    : '0 14px 28px rgba(0, 0, 0, 0.44)';
-  const toBorder = toCs?.border || fromCs?.border || '1px solid rgba(255, 255, 255, 0.14)';
-
-  const ghost = doc.createElement('div');
-  ghost.className = 'urp-card-morph-ghost';
-  Object.assign(ghost.style, {
-    position: 'fixed',
-    zIndex: '9999',
-    pointerEvents: 'none',
-    overflow: 'hidden',
-    margin: '0',
-    boxSizing: 'border-box',
-    left: `${toRect.left.toFixed(1)}px`,
-    top: `${toRect.top.toFixed(1)}px`,
-    width: `${toRect.width.toFixed(1)}px`,
-    height: `${toRect.height.toFixed(1)}px`,
-    borderRadius: toRadius,
-    background: toCs?.background || fromCs?.background || '',
-    backgroundColor: toCs?.backgroundColor || fromCs?.backgroundColor || '#1c1c1e',
-    backgroundImage: toCs?.backgroundImage || fromCs?.backgroundImage || 'none',
-    border: toBorder,
-    boxShadow: toShadow,
-    transformOrigin: 'center center',
-    willChange: 'transform, opacity'
-  });
-
-  const resolvedFromParts = {};
-  if (fromPartRects && typeof fromPartRects === 'object') {
-    Object.assign(resolvedFromParts, fromPartRects);
-  } else if (fromEl?.isConnected && typeof fromEl.querySelector === 'function') {
-    for (const part of CARD_MORPH_PARTS) {
-      const partEl = fromEl.querySelector(part.selector);
-      if (partEl && typeof partEl.getBoundingClientRect === 'function') {
-        const pr = partEl.getBoundingClientRect();
-        if (pr.width > 0 && pr.height > 0) {
-          resolvedFromParts[part.key] = pr;
-        }
-      }
+    if (!ghost || typeof ghost.animate !== 'function') {
+      finishCallback?.();
+      return;
     }
-  }
+    if (typeof ghost.removeAttribute === 'function') ghost.removeAttribute('id');
+    ghost.querySelectorAll?.('[id]').forEach((el) => el.removeAttribute('id'));
+    Object.assign(ghost.style, {
+      position: 'fixed',
+      zIndex: '9999',
+      left: `${fromRect.left.toFixed(1)}px`,
+      top: `${fromRect.top.toFixed(1)}px`,
+      width: `${fromRect.width.toFixed(1)}px`,
+      height: `${fromRect.height.toFixed(1)}px`,
+      margin: '0',
+      pointerEvents: 'none',
+      transformOrigin: 'center center',
+      visibility: 'visible',
+      opacity: '1',
+      willChange: 'transform, opacity'
+    });
+    doc.body.appendChild(ghost);
 
-  const partGhosts = [];
-  const partAnims = [];
-  if (toEl && typeof toEl.querySelector === 'function') {
-    for (const part of CARD_MORPH_PARTS) {
-      const srcRect = resolvedFromParts[part.key];
-      if (!srcRect || srcRect.width <= 0 || srcRect.height <= 0) continue;
-      const toPartEl = toEl.querySelector(part.selector);
-      if (!toPartEl || typeof toPartEl.getBoundingClientRect !== 'function' || typeof toPartEl.cloneNode !== 'function') continue;
-      const toPartRect = toPartEl.getBoundingClientRect();
-      if (toPartRect.width <= 0 || toPartRect.height <= 0) continue;
-
-      let pGhost = null;
-      try {
-        pGhost = toPartEl.cloneNode(true);
-      } catch {
-        continue;
-      }
-      if (typeof pGhost.removeAttribute === 'function') pGhost.removeAttribute('id');
-      if (typeof pGhost.querySelectorAll === 'function') {
-        pGhost.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
-      }
-      const pCs = getStyle(toPartEl);
-      if (pCs && pGhost.style) {
-        for (const prop of CARD_PART_COPY_PROPS) {
-          try {
-            if (pCs[prop] !== undefined && pCs[prop] !== '') {
-              pGhost.style[prop] = pCs[prop];
-            }
-          } catch {
-            // ignore read-only props
-          }
-        }
-      }
-      Object.assign(pGhost.style, {
-        position: 'fixed',
-        zIndex: '10000',
-        left: `${toPartRect.left.toFixed(1)}px`,
-        top: `${toPartRect.top.toFixed(1)}px`,
-        right: 'auto',
-        bottom: 'auto',
-        width: `${toPartRect.width.toFixed(1)}px`,
-        height: `${toPartRect.height.toFixed(1)}px`,
-        margin: '0',
-        pointerEvents: 'none',
-        transformOrigin: 'top left',
-        boxSizing: 'border-box',
-        visibility: 'visible',
-        willChange: 'transform, opacity'
-      });
-      const dx = srcRect.left - toPartRect.left;
-      const dy = srcRect.top - toPartRect.top;
-      const s = part.scaleBy === 'width'
-        ? Math.max(0.7, Math.min(1.4, srcRect.width / toPartRect.width))
-        : Math.max(0.68, Math.min(1.45, srcRect.height / toPartRect.height));
-      partGhosts.push(pGhost);
-      partAnims.push({ el: pGhost, dx, dy, s });
-    }
-  }
-
-  const hasPartMorph = partGhosts.length > 0;
-  const cleanClone = (src) => {
-    const cloned = stripIdsAndNormalizeLayer(src);
-    if (cloned?.style) {
-      cloned.style.border = 'none';
-      cloned.style.boxShadow = 'none';
-      cloned.style.borderRadius = '0';
-    }
-    if (cloned && typeof cloned.querySelectorAll === 'function') {
-      cloned.querySelectorAll('.wc-energy-svg').forEach((el) => el.remove());
-      if (hasPartMorph) {
-        cloned.querySelectorAll(CARD_MORPH_FG_ROWS).forEach((el) => el.remove());
-      }
-    }
-    return cloned;
-  };
-
-  let fromLayer = null;
-  if (fromSnapshotNode) {
-    try {
-      fromLayer = cleanClone(
-        typeof fromSnapshotNode.cloneNode === 'function' ? fromSnapshotNode.cloneNode(true) : fromSnapshotNode
-      );
-    } catch {
-      fromLayer = null;
-    }
-  } else if (fromEl?.isConnected && typeof fromEl.cloneNode === 'function') {
-    try {
-      fromLayer = cleanClone(fromEl.cloneNode(true));
-    } catch {
-      fromLayer = null;
-    }
-  }
-
-  let toLayer = null;
-  if (toEl && typeof toEl.cloneNode === 'function') {
-    try {
-      toLayer = cleanClone(toEl.cloneNode(true));
-      if (toLayer?.style) toLayer.style.opacity = '0';
-    } catch {
-      toLayer = null;
-    }
-  }
-
-  if (fromLayer) ghost.appendChild(fromLayer);
-  if (toLayer) ghost.appendChild(toLayer);
-
-  if (toEl?.style) {
-    toEl.style.visibility = 'hidden';
-  }
-  doc.body.appendChild(ghost);
-  for (const pg of partGhosts) {
-    doc.body.appendChild(pg);
-  }
-
-  let settled = false;
-  let removed = false;
-  const finalize = () => {
-    if (settled) return;
-    settled = true;
-    const swap = () => {
-      if (removed) return;
-      removed = true;
-      if (toEl?.style) {
-        toEl.style.visibility = '';
-      }
+    const s = Math.max(0.55, Math.min(1.15, Math.min(toRect.width / fromRect.width, toRect.height / fromRect.height)));
+    let done = false;
+    const cleanup = () => {
+      if (done) return;
+      done = true;
       ghost.remove();
-      for (const pg of partGhosts) {
-        pg.remove();
-      }
       finishCallback?.();
     };
-    if (typeof win?.requestAnimationFrame === 'function') {
-      win.requestAnimationFrame(swap);
-    } else {
-      swap();
-    }
-  };
-
-  if (typeof ghost.animate !== 'function') {
-    setTimeout(finalize, durationMs);
+    const anim = ghost.animate(
+      [
+        { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+        { transform: `translate3d(${(-dx).toFixed(1)}px, ${(-dy).toFixed(1)}px, 0) scale(${s.toFixed(4)})`, opacity: 0.15 }
+      ],
+      { duration: durationMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+    );
+    anim.finished.then(cleanup, cleanup);
+    setTimeout(cleanup, durationMs + 40);
     return;
   }
 
-  for (const item of partAnims) {
-    if (typeof item.el.animate === 'function') {
-      item.el.animate(
-        [
-          { transform: `translate3d(${item.dx.toFixed(1)}px, ${item.dy.toFixed(1)}px, 0) scale(${item.s.toFixed(4)})` },
-          { transform: 'translate3d(0, 0, 0) scale(1)' }
-        ],
-        {
-          duration: durationMs,
-          easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
-          fill: 'forwards'
-        }
-      );
-    }
+  // Open/forward flight: animate toEl directly via GPU FLIP (zero clone, zero landing blink)
+  if (!toEl || typeof toEl.animate !== 'function') {
+    finishCallback?.();
+    return;
   }
-
-  if (fromLayer && typeof fromLayer.animate === 'function') {
-    fromLayer.animate(
-      [{ opacity: 1 }, { opacity: 0 }],
-      { duration: Math.round(durationMs * 0.42), easing: 'ease-out', fill: 'forwards' }
-    );
-  }
-  if (toLayer && typeof toLayer.animate === 'function') {
-    toLayer.animate(
-      [{ opacity: 0 }, { opacity: 1 }],
-      {
-        delay: Math.round(durationMs * 0.24),
-        duration: Math.round(durationMs * 0.56),
-        easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
-        fill: 'forwards'
-      }
-    );
-  }
-
-  const dx = (fromRect.left + fromRect.width / 2) - (toRect.left + toRect.width / 2);
-  const dy = (fromRect.top + fromRect.height / 2) - (toRect.top + toRect.height / 2);
-  const sx = Math.max(0.35, Math.min(2.4, fromRect.width / toRect.width));
-  const sy = Math.max(0.35, Math.min(2.4, fromRect.height / toRect.height));
-
-  const anim = ghost.animate(
+  const s = Math.max(0.55, Math.min(1.25, Math.min(fromRect.width / toRect.width, fromRect.height / toRect.height)));
+  toEl.style.willChange = 'transform, opacity';
+  let done = false;
+  const cleanup = () => {
+    if (done) return;
+    done = true;
+    if (toEl?.style) toEl.style.willChange = '';
+    finishCallback?.();
+  };
+  const anim = toEl.animate(
     [
-      {
-        transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`
-      },
-      {
-        transform: 'translate3d(0, 0, 0) scale(1, 1)'
-      }
+      { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${s.toFixed(4)})`, opacity: 0.35 },
+      { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 }
     ],
-    {
-      duration: durationMs,
-      easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
-      fill: 'forwards'
-    }
+    { duration: durationMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'none' }
   );
-  anim.finished.then(finalize, finalize);
-  setTimeout(finalize, durationMs + 50);
+  anim.finished.then(cleanup, cleanup);
+  setTimeout(cleanup, durationMs + 40);
 }
 
 /**

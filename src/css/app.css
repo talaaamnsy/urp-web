@@ -10327,6 +10327,8 @@ html[data-theme="cream"] .urp-welcome-google-btn {
   gap: 14px;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  contain: layout style;
   padding: 10px calc(50% - 112px) 12px;
   scrollbar-width: none;
 }
@@ -10345,7 +10347,6 @@ html[data-theme="cream"] .urp-welcome-google-btn {
   border-radius: 24px;
   padding: 20px;
   border: 0.5px solid rgba(255, 255, 255, 0.18);
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.44);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -10354,6 +10355,10 @@ html[data-theme="cream"] .urp-welcome-google-btn {
   cursor: pointer;
   content-visibility: auto;
   contain-intrinsic-size: 224px 344px;
+  transition: opacity 180ms ease;
+}
+.cc-slate-vcard:not(.is-active) {
+  opacity: 0.62;
 }
 
 .wc-art-photo {

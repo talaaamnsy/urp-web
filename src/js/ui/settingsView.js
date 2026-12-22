@@ -32,7 +32,7 @@ import { computeAnalyticsSummary, formatBytes } from '../core/analytics.js';
 import { getPeriodBounds } from '../core/dateCycle.js';
 import { renderCardlessStatisticsPage } from './statisticsEditorial.js';
 
-export const APP_VERSION = 'v63.15';
+export const APP_VERSION = 'v63.16';
 
 export const SETTINGS_GROUPS = [
   {
