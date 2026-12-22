@@ -225,40 +225,51 @@ export function renderMencariTab(domain, searchUi, opts = {}) {
         `).join('')}
       </div>
 
-      <div class="search-drawer ${isOpen ? 'is-open' : ''}" id="urp-search-drawer" ${isOpen ? '' : 'aria-hidden="true"'}>
-        <div class="search-drawer-inner">
-          <div class="search-filter-pills">
-            <label class="sf-pill ${sUi.accountId ? 'is-filled' : ''}">
-              <span class="sf-pill-icon" aria-hidden="true">${icon('wallet', { size: 13 })}</span>
-              <span class="sf-pill-text" data-sf-text="accountId">${escapeHtml(labels.accName)}</span>
-              <span class="sf-pill-caret" aria-hidden="true">${icon('chevronDown', { size: 12 })}</span>
-              <select class="sf-pill-control" data-search-filter="accountId" aria-label="${isEn ? 'Filter by account' : 'Filter akun'}" ${isOpen ? '' : 'tabindex="-1"'}>
-                <option value="">${isEn ? 'All accounts' : 'Semua akun'}</option>
-                ${domain.accounts.map((a) => `<option value="${a.id}" ${a.id === sUi.accountId ? 'selected' : ''}>${escapeHtml(a.name)}</option>`).join('')}
-              </select>
-            </label>
-            <label class="sf-pill ${sUi.categoryId ? 'is-filled' : ''}">
-              <span class="sf-pill-icon" aria-hidden="true">${icon('tag', { size: 13 })}</span>
-              <span class="sf-pill-text" data-sf-text="categoryId">${escapeHtml(labels.catName)}</span>
-              <span class="sf-pill-caret" aria-hidden="true">${icon('chevronDown', { size: 12 })}</span>
-              <select class="sf-pill-control" data-search-filter="categoryId" aria-label="${isEn ? 'Filter by category' : 'Filter kategori'}" ${isOpen ? '' : 'tabindex="-1"'}>
-                <option value="">${isEn ? 'All categories' : 'Semua kategori'}</option>
-                ${domain.categories.map((c) => `<option value="${c.id}" ${c.id === sUi.categoryId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
-              </select>
-            </label>
-            <label class="sf-pill ${sUi.startDate ? 'is-filled' : ''}">
-              <span class="sf-pill-icon" aria-hidden="true">${icon('calendar', { size: 13 })}</span>
-              <span class="sf-pill-text tabular-nums" data-sf-text="startDate">${escapeHtml(labels.startLabel)}</span>
-              <span class="sf-pill-caret" aria-hidden="true">${icon('chevronDown', { size: 12 })}</span>
-              <input class="sf-pill-control tabular-nums" type="date" value="${escapeHtml(sUi.startDate)}" data-search-filter="startDate" aria-label="${isEn ? 'Start date' : 'Dari tanggal'}" ${isOpen ? '' : 'tabindex="-1"'}>
-            </label>
-            <label class="sf-pill ${sUi.endDate ? 'is-filled' : ''}">
-              <span class="sf-pill-icon" aria-hidden="true">${icon('calendar', { size: 13 })}</span>
-              <span class="sf-pill-text tabular-nums" data-sf-text="endDate">${escapeHtml(labels.endLabel)}</span>
-              <span class="sf-pill-caret" aria-hidden="true">${icon('chevronDown', { size: 12 })}</span>
-              <input class="sf-pill-control tabular-nums" type="date" value="${escapeHtml(sUi.endDate)}" data-search-filter="endDate" aria-label="${isEn ? 'End date' : 'Sampai tanggal'}" ${isOpen ? '' : 'tabindex="-1"'}>
-            </label>
-          </div>
+      <div class="search-drawer search-uimenu ${isOpen ? 'is-open' : ''}" id="urp-search-drawer" role="menu" ${isOpen ? '' : 'aria-hidden="true"'}>
+        <div class="search-drawer-inner search-uimenu-list">
+          <label class="sf-pill search-uimenu-row ${sUi.accountId ? 'is-filled' : ''}" role="menuitem">
+            <span class="search-uimenu-copy">
+              <span class="search-uimenu-label">${isEn ? 'Wallet' : 'Dompet'}</span>
+              <span class="sf-pill-text search-uimenu-val" data-sf-text="accountId">${escapeHtml(labels.accName)}</span>
+            </span>
+            <span class="search-uimenu-ico" aria-hidden="true">${icon('wallet', { size: 15 })}</span>
+            <select class="sf-pill-control" data-search-filter="accountId" aria-label="${isEn ? 'Filter by account' : 'Filter akun'}" ${isOpen ? '' : 'tabindex="-1"'}>
+              <option value="">${isEn ? 'All accounts' : 'Semua akun'}</option>
+              ${domain.accounts.map((a) => `<option value="${a.id}" ${a.id === sUi.accountId ? 'selected' : ''}>${escapeHtml(a.name)}</option>`).join('')}
+            </select>
+          </label>
+          <label class="sf-pill search-uimenu-row ${sUi.categoryId ? 'is-filled' : ''}" role="menuitem">
+            <span class="search-uimenu-copy">
+              <span class="search-uimenu-label">${isEn ? 'Category' : 'Kategori'}</span>
+              <span class="sf-pill-text search-uimenu-val" data-sf-text="categoryId">${escapeHtml(labels.catName)}</span>
+            </span>
+            <span class="search-uimenu-ico" aria-hidden="true">${icon('tag', { size: 15 })}</span>
+            <select class="sf-pill-control" data-search-filter="categoryId" aria-label="${isEn ? 'Filter by category' : 'Filter kategori'}" ${isOpen ? '' : 'tabindex="-1"'}>
+              <option value="">${isEn ? 'All categories' : 'Semua kategori'}</option>
+              ${domain.categories.map((c) => `<option value="${c.id}" ${c.id === sUi.categoryId ? 'selected' : ''}>${escapeHtml(c.name)}</option>`).join('')}
+            </select>
+          </label>
+          <label class="sf-pill search-uimenu-row ${sUi.startDate ? 'is-filled' : ''}" role="menuitem">
+            <span class="search-uimenu-copy">
+              <span class="search-uimenu-label">${isEn ? 'From Date' : 'Dari Tanggal'}</span>
+              <span class="sf-pill-text search-uimenu-val tabular-nums" data-sf-text="startDate">${escapeHtml(labels.startLabel)}</span>
+            </span>
+            <span class="search-uimenu-ico" aria-hidden="true">${icon('calendar', { size: 15 })}</span>
+            <input class="sf-pill-control tabular-nums" type="date" value="${escapeHtml(sUi.startDate)}" data-search-filter="startDate" aria-label="${isEn ? 'Start date' : 'Dari tanggal'}" ${isOpen ? '' : 'tabindex="-1"'}>
+          </label>
+          <label class="sf-pill search-uimenu-row ${sUi.endDate ? 'is-filled' : ''}" role="menuitem">
+            <span class="search-uimenu-copy">
+              <span class="search-uimenu-label">${isEn ? 'To Date' : 'Sampai Tanggal'}</span>
+              <span class="sf-pill-text search-uimenu-val tabular-nums" data-sf-text="endDate">${escapeHtml(labels.endLabel)}</span>
+            </span>
+            <span class="search-uimenu-ico" aria-hidden="true">${icon('calendar', { size: 15 })}</span>
+            <input class="sf-pill-control tabular-nums" type="date" value="${escapeHtml(sUi.endDate)}" data-search-filter="endDate" aria-label="${isEn ? 'End date' : 'Sampai tanggal'}" ${isOpen ? '' : 'tabindex="-1"'}>
+          </label>
+          <div class="search-uimenu-gap" aria-hidden="true"></div>
+          <button type="button" class="search-uimenu-row is-destructive" data-action="search-reset" role="menuitem" ${isOpen ? '' : 'tabindex="-1"'}>
+            <span class="search-uimenu-label">${isEn ? 'Reset Filters' : 'Reset Filter'}</span>
+            <span class="search-uimenu-ico" aria-hidden="true">${icon('refresh', { size: 15 })}</span>
+          </button>
         </div>
       </div>
     </div>
