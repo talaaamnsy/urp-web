@@ -659,88 +659,84 @@ function detHash(ix, iy) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+const sapphireMeshUrlCache = new Map();
+
 function renderSapphireMeshSvg({ uid = 'card', glowHex = '#e4d5bc', glowPosId = 'top-right' } = {}) {
-  // Ultra-fine machined 3D triangular tessellation (46x28 micro-cells, ~2,576 micro-triangles):
-  // Pure alternating diagonal split (no 4-way star centers -> zero dot/circle moire artifact),
-  // subtle facet luminance shift + razor-thin 0.26px specular bevel edges fading smoothly from glow corner.
-  const cols = 46;
-  const rows = 28;
-  const w = 360;
-  const h = 216;
-  const posMeta = resolveGlowPosMeta(glowPosId);
-  const lx = glowPosId === 'none' ? w * 0.92 : (posMeta.xPct / 100) * w;
-  const ly = glowPosId === 'none' ? h * 0.04 : (posMeta.yPct / 100) * h;
+  const cacheKey = `${glowHex}|${glowPosId}`;
+  let cachedSrc = sapphireMeshUrlCache.get(cacheKey);
+  if (!cachedSrc) {
+    // Ultra-fine machined 3D triangular tessellation (46x28 micro-cells, ~2,576 micro-triangles):
+    // Pure alternating diagonal split (no 4-way star centers -> zero dot/circle moire artifact),
+    // subtle facet luminance shift + razor-thin 0.26px specular bevel edges fading smoothly from glow corner.
+    const cols = 46;
+    const rows = 28;
+    const w = 360;
+    const h = 216;
+    const posMeta = resolveGlowPosMeta(glowPosId);
+    const lx = glowPosId === 'none' ? w * 0.92 : (posMeta.xPct / 100) * w;
+    const ly = glowPosId === 'none' ? h * 0.04 : (posMeta.yPct / 100) * h;
 
-  const pts = [];
-  for (let r = 0; r <= rows; r += 1) {
-    const row = [];
-    for (let c = 0; c <= cols; c += 1) {
-      const u = c / cols;
-      const v = r / rows;
-      const offsetRow = (r % 2 === 1 && c > 0 && c < cols) ? 0.35 / cols : 0;
-      const jx = (c === 0 || c === cols) ? 0 : (detHash(c + 3, r + 5) - 0.5) * 1.4;
-      const jy = (r === 0 || r === rows) ? 0 : (detHash(r + 19, c + 37) - 0.5) * 1.4;
-      const x = Math.max(0, Math.min(w, (u + offsetRow) * w + jx));
-      const y = Math.max(0, Math.min(h, v * h + jy));
-      row.push([Number(x.toFixed(1)), Number(y.toFixed(1))]);
+    const pts = [];
+    for (let r = 0; r <= rows; r += 1) {
+      const row = [];
+      for (let c = 0; c <= cols; c += 1) {
+        const u = c / cols;
+        const v = r / rows;
+        const offsetRow = (r % 2 === 1 && c > 0 && c < cols) ? 0.35 / cols : 0;
+        const jx = (c === 0 || c === cols) ? 0 : (detHash(c + 3, r + 5) - 0.5) * 1.4;
+        const jy = (r === 0 || r === rows) ? 0 : (detHash(r + 19, c + 37) - 0.5) * 1.4;
+        const x = Math.max(0, Math.min(w, (u + offsetRow) * w + jx));
+        const y = Math.max(0, Math.min(h, v * h + jy));
+        row.push([Number(x.toFixed(1)), Number(y.toFixed(1))]);
+      }
+      pts.push(row);
     }
-    pts.push(row);
-  }
 
-  const tris = [];
-  const addTri = (p0, p1, p2, orient, r, c) => {
-    const cx = (p0[0] + p1[0] + p2[0]) / 3;
-    const cy = (p0[1] + p1[1] + p2[1]) / 3;
-    const dist = Math.hypot(cx - lx, cy - ly);
-    const falloff = Math.max(0, 1 - dist / 245);
-    if (falloff <= 0.012) return;
+    const tris = [];
+    const addTri = (p0, p1, p2, orient, r, c) => {
+      const cx = (p0[0] + p1[0] + p2[0]) / 3;
+      const cy = (p0[1] + p1[1] + p2[1]) / 3;
+      const dist = Math.hypot(cx - lx, cy - ly);
+      const falloff = Math.max(0, 1 - dist / 245);
+      if (falloff <= 0.012) return;
 
-    const hVal = detHash(r * 53 + c * 7, orient);
-    const lit = ((orient + ((r + c) & 1)) % 2 === 0);
-    const fillHex = lit ? glowHex : '#03060c';
-    const fillOp = lit
-      ? (falloff * falloff * (0.03 + hVal * 0.13)).toFixed(3)
-      : (falloff * (0.12 + hVal * 0.16)).toFixed(3);
-    const strokeOp = (falloff * (0.11 + hVal * 0.18)).toFixed(3);
-    const points = `${p0[0]},${p0[1]} ${p1[0]},${p1[1]} ${p2[0]},${p2[1]}`;
-    tris.push(`<polygon points="${points}" fill="${fillHex}" fill-opacity="${fillOp}" stroke="${glowHex}" stroke-opacity="${strokeOp}" stroke-width="0.26" stroke-linejoin="round"/>`);
-  };
+      const hVal = detHash(r * 53 + c * 7, orient);
+      const lit = ((orient + ((r + c) & 1)) % 2 === 0);
+      const fillHex = lit ? glowHex : '#03060c';
+      const fillOp = lit
+        ? (falloff * falloff * (0.03 + hVal * 0.13)).toFixed(3)
+        : (falloff * (0.12 + hVal * 0.16)).toFixed(3);
+      const strokeOp = (falloff * (0.11 + hVal * 0.18)).toFixed(3);
+      const points = `${p0[0]},${p0[1]} ${p1[0]},${p1[1]} ${p2[0]},${p2[1]}`;
+      tris.push(`<polygon points="${points}" fill="${fillHex}" fill-opacity="${fillOp}" stroke="${glowHex}" stroke-opacity="${strokeOp}" stroke-width="0.26" stroke-linejoin="round"/>`);
+    };
 
-  for (let r = 0; r < rows; r += 1) {
-    for (let c = 0; c < cols; c += 1) {
-      const tl = pts[r][c];
-      const tr = pts[r][c + 1];
-      const bl = pts[r + 1][c];
-      const br = pts[r + 1][c + 1];
-      if ((r + c) % 2 === 0) {
-        addTri(tl, tr, br, 0, r, c);
-        addTri(tl, br, bl, 1, r, c);
-      } else {
-        addTri(tl, tr, bl, 0, r, c);
-        addTri(tr, br, bl, 1, r, c);
+    for (let r = 0; r < rows; r += 1) {
+      for (let c = 0; c < cols; c += 1) {
+        const tl = pts[r][c];
+        const tr = pts[r][c + 1];
+        const bl = pts[r + 1][c];
+        const br = pts[r + 1][c + 1];
+        if ((r + c) % 2 === 0) {
+          addTri(tl, tr, br, 0, r, c);
+          addTri(tl, br, bl, 1, r, c);
+        } else {
+          addTri(tl, tr, bl, 0, r, c);
+          addTri(tr, br, bl, 1, r, c);
+        }
       }
     }
-  }
 
-  const safeUid = String(uid || 'card').replace(/[^a-zA-Z0-9_-]/g, '');
-  return `
-    <svg class="wc-art wc-art-mesh" viewBox="0 0 360 216" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <radialGradient id="wc-mesh-fade-${safeUid}" cx="${posMeta.xPct}%" cy="${posMeta.yPct}%" r="66%">
-          <stop offset="0%" stop-color="#ffffff" stop-opacity="1"/>
-          <stop offset="44%" stop-color="#ffffff" stop-opacity="0.7"/>
-          <stop offset="80%" stop-color="#ffffff" stop-opacity="0.16"/>
-          <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
-        </radialGradient>
-        <mask id="wc-mesh-mask-${safeUid}">
-          <rect width="360" height="216" fill="url(#wc-mesh-fade-${safeUid})"/>
-        </mask>
-      </defs>
-      <g mask="url(#wc-mesh-mask-${safeUid})">
-        ${tris.join('')}
-      </g>
-    </svg>
-  `;
+    const svgNs = ['http:', '//www.w3.org/2000/svg'].join('');
+    const svgDoc = `<svg xmlns="${svgNs}" viewBox="0 0 360 216" preserveAspectRatio="none"><defs><radialGradient id="m" cx="${posMeta.xPct}%" cy="${posMeta.yPct}%" r="66%"><stop offset="0%" stop-color="#fff" stop-opacity="1"/><stop offset="44%" stop-color="#fff" stop-opacity="0.7"/><stop offset="80%" stop-color="#fff" stop-opacity="0.16"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="k"><rect width="360" height="216" fill="url(#m)"/></mask></defs><g mask="url(#k)">${tris.join('')}</g></svg>`;
+    if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' && typeof Blob === 'function') {
+      cachedSrc = URL.createObjectURL(new Blob([svgDoc], { type: 'image/svg+xml' }));
+    } else {
+      cachedSrc = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgDoc)}`;
+    }
+    sapphireMeshUrlCache.set(cacheKey, cachedSrc);
+  }
+  return `<img class="wc-art wc-art-mesh" src="${cachedSrc}" decoding="async" alt="" aria-hidden="true">`;
 }
 
 function renderCustomPatternArtwork(patternId, { uid = 'card', glowHex = '#e8d2ac', glowPosId = 'top-right' } = {}) {

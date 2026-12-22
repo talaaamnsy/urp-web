@@ -5763,6 +5763,8 @@ html[data-theme="cream"] .urp-wallet-card {
   inset: 0;
   width: 100%;
   height: 100%;
+  object-fit: fill;
+  display: block;
   pointer-events: none;
   z-index: 0;
 }
