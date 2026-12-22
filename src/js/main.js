@@ -4142,13 +4142,14 @@ function bindWalletCardEvents(root) {
       resetHoldVisual();
     };
 
-    const openCustomCardForFront = () => {
+    const openCustomCardForFront = (preSnap = null) => {
       longFired = true;
       active = false;
       clearHold();
       triggerHaptic('medium');
       const wid = frontCard.dataset.walletCardId || null;
-      const snap = captureCardSnapshot(frontCard);
+      const snap = preSnap?.rect ? preSnap : captureCardSnapshot(frontCard);
+      const fromPulled = Boolean(preSnap?.rect);
       const targetAcc = (domain.accounts || []).find((a) => a.id === wid);
       const artId = targetAcc?.cardArtId || '';
       const matchedArt = artId ? CARD_ART_ASSETS.find((a) => a.id === artId) : null;
@@ -4192,7 +4193,8 @@ function bindWalletCardEvents(root) {
           fromRect: snap.rect,
           toEl: activeVcard,
           toRect,
-          durationMs: 460
+          skipMeltGhost: fromPulled,
+          durationMs: fromPulled ? 300 : 380
         });
       }
     };
@@ -4202,6 +4204,9 @@ function bindWalletCardEvents(root) {
     let pullLastTs = 0;
     let pullVy = 0;
     let pullCurrentY = 0;
+    let pullBaseW = 345;
+    let pullBaseH = 205;
+    let pullFgRows = [];
 
     frontCard.addEventListener('pointerdown', (e) => {
       if (e.button && e.button !== 0) return;
@@ -4239,10 +4244,17 @@ function bindWalletCardEvents(root) {
     const resetBackCardsParallax = (animateBack = false) => {
       for (const el of [frontCard, depth1Card, depth2Card]) {
         if (!el) continue;
-        el.style.transition = animateBack ? 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)' : '';
+        el.style.transition = animateBack ? 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease' : '';
         el.style.transform = '';
+        el.style.transformOrigin = '';
+        el.style.zIndex = '';
         el.style.opacity = '';
       }
+      for (const row of pullFgRows) {
+        row.style.transition = animateBack ? 'opacity 220ms ease' : '';
+        row.style.opacity = '';
+      }
+      pullFgRows = [];
     };
 
     frontCard.addEventListener('touchmove', (e) => {
@@ -4259,6 +4271,12 @@ function bindWalletCardEvents(root) {
         pullDownActive = true;
         moved = true;
         clearHold();
+        const r = frontCard.getBoundingClientRect();
+        pullBaseW = Math.max(180, r.width || 345);
+        pullBaseH = Math.max(120, r.height || 205);
+        pullFgRows = Array.from(frontCard.querySelectorAll('.wc-top-row, .wc-mid-row, .wc-bot-row'));
+        frontCard.style.transformOrigin = 'top center';
+        frontCard.style.zIndex = '50';
         if (!pointerCaptured) {
           pointerCaptured = true;
           try { frontCard.setPointerCapture?.(e.pointerId); } catch {}
@@ -4271,9 +4289,22 @@ function bindWalletCardEvents(root) {
         pullLastY = e.clientY;
         pullLastTs = now;
         pullCurrentY = my;
-        const pullY = Math.max(0, Math.min(115, my * 0.58));
+        const p = Math.max(0, Math.min(1, my / 135));
+        const targetSx = 224 / pullBaseW;
+        const targetSy = 344 / pullBaseH;
+        const sx = 1 + (targetSx - 1) * p;
+        const sy = 1 + (targetSy - 1) * p;
+        const ty = p * 26;
         frontCard.style.transition = 'none';
-        frontCard.style.transform = `translate3d(0, ${pullY.toFixed(1)}px, 0) scale(${(1 - pullY * 0.0007).toFixed(4)})`;
+        frontCard.style.transform = `translate3d(0, ${ty.toFixed(1)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+        const rowOp = String(Math.max(0, 1 - p * 2.1).toFixed(3));
+        for (const row of pullFgRows) {
+          row.style.transition = 'none';
+          row.style.opacity = rowOp;
+        }
+        const backOp = String(Math.max(0.25, 1 - p * 0.65).toFixed(3));
+        if (depth1Card) depth1Card.style.opacity = backOp;
+        if (depth2Card) depth2Card.style.opacity = backOp;
         return;
       }
       if (!moved && Math.hypot(mx, my) > 8) {
@@ -4437,8 +4468,9 @@ function bindWalletCardEvents(root) {
       clearHold();
       if (wasPullDown) {
         if (finalPullY > 64 || (finalVy > 0.45 && finalPullY > 28)) {
+          const pulledSnap = captureCardSnapshot(frontCard);
           resetBackCardsParallax(false);
-          openCustomCardForFront();
+          openCustomCardForFront(pulledSnap);
         } else {
           resetBackCardsParallax(true);
         }

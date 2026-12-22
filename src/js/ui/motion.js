@@ -587,6 +587,7 @@ export function morphCardBetweenRects({
   toEl = null,
   toRect = null,
   reverse = false,
+  skipMeltGhost = false,
   durationMs = 380,
   onDone = null,
   win = globalThis
@@ -675,7 +676,7 @@ export function morphCardBetweenRects({
   }
 
   let meltGhost = null;
-  if (fromEl && doc?.body && typeof fromEl.cloneNode === 'function') {
+  if (!skipMeltGhost && fromEl && doc?.body && typeof fromEl.cloneNode === 'function') {
     try {
       meltGhost = fromEl.cloneNode(true);
       if (typeof meltGhost.removeAttribute === 'function') meltGhost.removeAttribute('id');
@@ -709,14 +710,15 @@ export function morphCardBetweenRects({
     }
   }
 
-  const startS = Math.max(0.55, Math.min(1.2, Math.min(fromRect.width / toRect.width, fromRect.height / toRect.height)));
+  const startSx = Math.max(0.55, Math.min(1.4, fromRect.width / toRect.width));
+  const startSy = Math.max(0.55, Math.min(1.4, fromRect.height / toRect.height));
   toEl.querySelectorAll?.('.cc-slate-vtop, .cc-slate-vmid, .cc-slate-vbot').forEach((el) => {
     if (typeof el.animate === 'function') {
       el.animate(
         [{ opacity: 0 }, { opacity: 1 }],
         {
-          delay: Math.round(durationMs * 0.35),
-          duration: Math.round(durationMs * 0.55),
+          delay: Math.round(durationMs * 0.25),
+          duration: Math.round(durationMs * 0.65),
           easing: 'ease-out',
           fill: 'both'
         }
@@ -736,11 +738,11 @@ export function morphCardBetweenRects({
   const anim = toEl.animate(
     [
       {
-        transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${startS.toFixed(4)})`,
-        opacity: 0.2
+        transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${startSx.toFixed(4)}, ${startSy.toFixed(4)})`,
+        opacity: skipMeltGhost ? 0.88 : 0.2
       },
       {
-        transform: 'translate3d(0, 0, 0) scale(1)',
+        transform: 'translate3d(0, 0, 0) scale(1, 1)',
         opacity: 1
       }
     ],
