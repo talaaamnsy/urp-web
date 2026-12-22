@@ -4196,10 +4196,10 @@ function bindWalletCardEvents(root) {
           { duration: 340, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' }
         );
       });
-      sheetEl?.querySelectorAll('.cc-slate-vcard:not(.is-active)').forEach((el) => {
-        if (typeof el.animate !== 'function') return;
-        const targetOp = el.style.opacity || '0.64';
-        el.animate([{ opacity: 0 }, { opacity: targetOp }], { duration: 360, delay: 220, easing: 'ease-out', fill: 'both' });
+      [activeVcard?.previousElementSibling, activeVcard?.nextElementSibling].forEach((el) => {
+        if (!el || typeof el.animate !== 'function') return;
+        const targetOp = el.style.opacity || '0.68';
+        el.animate([{ opacity: 0 }, { opacity: targetOp }], { duration: 300, delay: 180, easing: 'ease-out', fill: 'both' });
       });
       const dockEl = sheetEl?.querySelector('.cc-slate-bottom-dock');
       if (dockEl && typeof dockEl.animate === 'function') {
@@ -4279,6 +4279,18 @@ function bindWalletCardEvents(root) {
       if (!active || longFired) return;
       const mx = e.clientX - startX;
       const my = e.clientY - startY;
+      if (my > 10 && Math.abs(my) > Math.abs(mx) * 1.15) {
+        moved = true;
+        clearHold();
+        const pullY = Math.min(48, my * 0.35);
+        frontCard.style.transition = 'none';
+        frontCard.style.transform = `translate3d(0, ${pullY.toFixed(1)}px, 0) scale(${(1 - pullY * 0.0008).toFixed(4)})`;
+        if (my > 34) {
+          resetBackCardsParallax();
+          openCustomCardForFront();
+        }
+        return;
+      }
       if (!moved && Math.hypot(mx, my) > 8) {
         moved = true;
         active = false;
@@ -4434,6 +4446,7 @@ function bindWalletCardEvents(root) {
       const wasMoved = moved;
       active = false;
       clearHold();
+      resetBackCardsParallax();
       if (!wasMoved && holdElapsed < TAP_MAX_MS && totalStackCards > 1) {
         triggerCycle('next', null);
       }
@@ -4444,6 +4457,7 @@ function bindWalletCardEvents(root) {
       if (longFired) return;
       active = false;
       clearHold();
+      resetBackCardsParallax();
     });
     frontCard.addEventListener('click', (e) => {
       if (longFired && !e.target.closest('button')) {
@@ -5884,8 +5898,8 @@ function bindWalletCardEvents(root) {
       const d = Math.max(-1.2, Math.min(1.2, deltaPx / 250));
       const absD = Math.abs(d);
       if (!prefersReducedMotion()) {
-        card.style.transform = `perspective(900px) translate3d(0, ${(absD * 12).toFixed(1)}px, ${(-absD * 40).toFixed(1)}px) rotateY(${(-d * 10).toFixed(2)}deg) scale(${(1 - absD * 0.10).toFixed(3)})`;
-        card.style.opacity = String(Math.max(0.48, 1 - absD * 0.34).toFixed(3));
+        card.style.transform = `translate3d(0, ${(absD * 10).toFixed(1)}px, 0) scale(${(1 - absD * 0.09).toFixed(3)})`;
+        card.style.opacity = String(Math.max(0.50, 1 - absD * 0.34).toFixed(3));
       }
     }
 
@@ -6049,7 +6063,7 @@ function bindWalletCardEvents(root) {
       if (snap.rect && snap.rect.width > 0 && snap.rect.height > 0 && toRect.width > 0 && toRect.height > 0) {
         const backdropEl = sheetEl.closest('.sheet-backdrop');
         sheetEl.querySelectorAll(
-          '.cc-slate-hero, .cc-slate-bottom-dock, .cc-sticky-chrome, .cc-slate-vcard:not(.is-active), .cc-inline-stats, .cc-wallet-pills, .cc-studio-tabs, .custom-card-body'
+          '.cc-slate-hero, .cc-slate-bottom-dock, .cc-sticky-chrome, .cc-inline-stats, .cc-wallet-pills, .cc-studio-tabs, .custom-card-body'
         ).forEach((el) => {
           if (typeof el.animate === 'function') {
             el.animate(
@@ -6059,6 +6073,11 @@ function bindWalletCardEvents(root) {
               ],
               { duration: 200, easing: 'ease-out', fill: 'forwards' }
             );
+          }
+        });
+        [sourceCard.previousElementSibling, sourceCard.nextElementSibling].forEach((el) => {
+          if (el && typeof el.animate === 'function') {
+            el.animate([{ opacity: 0.7 }, { opacity: 0 }], { duration: 180, easing: 'ease-out', fill: 'forwards' });
           }
         });
         if (backdropEl && typeof backdropEl.animate === 'function') {

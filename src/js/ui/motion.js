@@ -658,11 +658,10 @@ export function morphCardBetweenRects({
 
   const toCs = getStyle(toEl);
   const fromCs = fromStyle || getStyle(fromEl?.isConnected ? fromEl : null) || toCs;
-  const fromRadius = fromCs?.borderRadius || '22px';
-  const toRadius = toCs?.borderRadius || fromRadius;
+  const toRadius = toCs?.borderRadius || fromCs?.borderRadius || '22px';
   const toShadow = toCs?.boxShadow && toCs.boxShadow !== 'none'
     ? toCs.boxShadow
-    : '0 18px 40px rgba(0, 0, 0, 0.50)';
+    : '0 14px 28px rgba(0, 0, 0, 0.44)';
   const toBorder = toCs?.border || fromCs?.border || '1px solid rgba(255, 255, 255, 0.14)';
 
   const ghost = doc.createElement('div');
@@ -674,17 +673,18 @@ export function morphCardBetweenRects({
     overflow: 'hidden',
     margin: '0',
     boxSizing: 'border-box',
-    left: `${fromRect.left.toFixed(1)}px`,
-    top: `${fromRect.top.toFixed(1)}px`,
-    width: `${fromRect.width.toFixed(1)}px`,
-    height: `${fromRect.height.toFixed(1)}px`,
-    borderRadius: fromRadius,
-    background: fromCs?.background || '',
-    backgroundColor: fromCs?.backgroundColor || '#1c1c1e',
-    backgroundImage: fromCs?.backgroundImage || 'none',
-    border: fromCs?.border || '1px solid rgba(255, 255, 255, 0.14)',
-    boxShadow: '0 14px 32px rgba(0, 0, 0, 0.42)',
-    willChange: 'left, top, width, height, border-radius, box-shadow, opacity'
+    left: `${toRect.left.toFixed(1)}px`,
+    top: `${toRect.top.toFixed(1)}px`,
+    width: `${toRect.width.toFixed(1)}px`,
+    height: `${toRect.height.toFixed(1)}px`,
+    borderRadius: toRadius,
+    background: toCs?.background || fromCs?.background || '',
+    backgroundColor: toCs?.backgroundColor || fromCs?.backgroundColor || '#1c1c1e',
+    backgroundImage: toCs?.backgroundImage || fromCs?.backgroundImage || 'none',
+    border: toBorder,
+    boxShadow: toShadow,
+    transformOrigin: 'center center',
+    willChange: 'transform, opacity'
   });
 
   const resolvedFromParts = {};
@@ -864,43 +864,33 @@ export function morphCardBetweenRects({
   if (fromLayer && typeof fromLayer.animate === 'function') {
     fromLayer.animate(
       [{ opacity: 1 }, { opacity: 0 }],
-      { duration: Math.round(durationMs * 0.46), easing: 'ease-out', fill: 'forwards' }
+      { duration: Math.round(durationMs * 0.42), easing: 'ease-out', fill: 'forwards' }
     );
   }
   if (toLayer && typeof toLayer.animate === 'function') {
     toLayer.animate(
       [{ opacity: 0 }, { opacity: 1 }],
       {
-        delay: Math.round(durationMs * 0.34),
-        duration: Math.round(durationMs * 0.58),
+        delay: Math.round(durationMs * 0.24),
+        duration: Math.round(durationMs * 0.56),
         easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
         fill: 'forwards'
       }
     );
   }
 
+  const dx = (fromRect.left + fromRect.width / 2) - (toRect.left + toRect.width / 2);
+  const dy = (fromRect.top + fromRect.height / 2) - (toRect.top + toRect.height / 2);
+  const sx = Math.max(0.35, Math.min(2.4, fromRect.width / toRect.width));
+  const sy = Math.max(0.35, Math.min(2.4, fromRect.height / toRect.height));
+
   const anim = ghost.animate(
     [
       {
-        left: `${fromRect.left.toFixed(1)}px`,
-        top: `${fromRect.top.toFixed(1)}px`,
-        width: `${fromRect.width.toFixed(1)}px`,
-        height: `${fromRect.height.toFixed(1)}px`,
-        borderRadius: fromRadius,
-        boxShadow: '0 14px 32px rgba(0, 0, 0, 0.42)'
+        transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`
       },
       {
-        offset: 0.45,
-        boxShadow: '0 26px 52px rgba(0, 0, 0, 0.58)'
-      },
-      {
-        left: `${toRect.left.toFixed(1)}px`,
-        top: `${toRect.top.toFixed(1)}px`,
-        width: `${toRect.width.toFixed(1)}px`,
-        height: `${toRect.height.toFixed(1)}px`,
-        borderRadius: toRadius,
-        border: toBorder,
-        boxShadow: toShadow
+        transform: 'translate3d(0, 0, 0) scale(1, 1)'
       }
     ],
     {
