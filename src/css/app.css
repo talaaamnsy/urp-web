@@ -20,6 +20,7 @@ body {
   min-height: -webkit-fill-available;
   overflow: hidden;
   overscroll-behavior: none;
+  touch-action: pan-x pan-y;
   -webkit-text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -48,20 +49,7 @@ body {
   transform-origin: top right;
   background: radial-gradient(circle, rgba(84, 86, 96, 0.34) 0%, rgba(86, 88, 98, 0.16) 38%, rgba(98, 100, 110, 0.05) 66%, transparent 82%);
   transform: translate3d(0, 0, 0) scale(1);
-  will-change: transform, opacity;
-  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1), opacity 360ms ease;
-}
-
-html:not([data-theme="cream"])[data-glow-variant="1"] #app::before {
-  background: radial-gradient(circle, rgba(78, 80, 90, 0.35) 0%, rgba(82, 84, 94, 0.16) 38%, rgba(94, 96, 106, 0.05) 66%, transparent 82%);
-}
-
-html:not([data-theme="cream"])[data-glow-variant="2"] #app::before {
-  background: radial-gradient(circle, rgba(88, 90, 100, 0.32) 0%, rgba(90, 92, 102, 0.15) 38%, rgba(102, 104, 114, 0.05) 66%, transparent 82%);
-}
-
-html:not([data-theme="cream"])[data-glow-variant="3"] #app::before {
-  background: radial-gradient(circle, rgba(76, 78, 88, 0.36) 0%, rgba(80, 82, 92, 0.17) 38%, rgba(92, 94, 104, 0.05) 66%, transparent 82%);
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease;
 }
 
 html:not([data-theme="light"]):not([data-theme="cream"])[data-treemap-palette="navy"] #app::before {

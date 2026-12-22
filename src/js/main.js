@@ -2314,9 +2314,16 @@ function initLiquidGlassNavBar(root) {
   if (changed && !prefersReduced) {
     thumb.style.transition = 'none';
     setThumbVars(prevX, lgNavPrevSx, lgNavPrevSy);
-    void thumb.offsetWidth;
-    thumb.style.transition = '';
-    setThumbVars(targetX, 1, 1);
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        thumb.style.transition = '';
+        setThumbVars(targetX, 1, 1);
+      });
+    } else {
+      void thumb.offsetWidth;
+      thumb.style.transition = '';
+      setThumbVars(targetX, 1, 1);
+    }
   } else {
     thumb.style.transition = 'none';
     setThumbVars(targetX, 1, 1);
@@ -6310,8 +6317,9 @@ function render() {
   if (Number.isFinite(ui.pendingScrollTop)) {
     const targetTop = Math.max(0, Number(ui.pendingScrollTop) || 0);
     const mainEl = root.querySelector('.urp-main');
-    if (mainEl) mainEl.scrollTop = targetTop;
-    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+    if (mainEl) {
+      mainEl.scrollTop = targetTop;
+    } else if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
       try { window.scrollTo(0, targetTop); } catch {}
     }
     ui.pendingScrollTop = null;
@@ -6574,6 +6582,11 @@ function syncViewportMetrics() {
 if (typeof document !== 'undefined') {
   syncViewportMetrics();
   if (typeof window !== 'undefined') {
+    const blockPinchZoom = (e) => {
+      if (typeof e.preventDefault === 'function') e.preventDefault();
+    };
+    document.addEventListener('gesturestart', blockPinchZoom, { passive: false });
+    document.addEventListener('gesturechange', blockPinchZoom, { passive: false });
     window.addEventListener('popstate', () => {
       navigateBack({ fromPopstate: true });
     });
