@@ -1645,7 +1645,7 @@ function syncSearchUiInPlace(root, { animateResults = false } = {}) {
       if (ctrl.value !== val) ctrl.value = val;
       ctrl.closest('.sf-pill')?.classList.toggle('is-filled', Boolean(val));
       const textEl = ctrl.closest('.sf-pill')?.querySelector(`[data-sf-text="${key}"]`);
-      if (textEl && labelMap[key]) textEl.textContent = labelMap[key];
+      if (textEl && labelMap[key]) textEl.textContent = val ? labelMap[key] : '';
     });
   }
 
