@@ -578,9 +578,8 @@ export function captureCardSnapshot(el) {
 }
 
 /**
- * 100% GPU-composited melt-and-stand card morph (transform + opacity only).
- * Cross-dissolves horizontal surface into rotating vertical card (or reverse)
- * with zero layout reflow and zero visibility:hidden texture drop.
+ * 100% GPU-composited upright melt card morph (transform + opacity only, zero rotation).
+ * Cross-dissolves horizontal surface straight into vertical card (or reverse) cleanly.
  */
 export function morphCardBetweenRects({
   fromEl = null,
@@ -588,7 +587,7 @@ export function morphCardBetweenRects({
   toEl = null,
   toRect = null,
   reverse = false,
-  durationMs = 460,
+  durationMs = 380,
   onDone = null,
   win = globalThis
 } = {}) {
@@ -609,11 +608,8 @@ export function morphCardBetweenRects({
 
   const dx = (fromRect.left + fromRect.width / 2) - (toRect.left + toRect.width / 2);
   const dy = (fromRect.top + fromRect.height / 2) - (toRect.top + toRect.height / 2);
-  const fromIsHoriz = fromRect.width > fromRect.height;
-  const toIsHoriz = toRect.width > toRect.height;
-  const flips = fromIsHoriz !== toIsHoriz;
 
-  // Close/reverse flight: animate 1 lightweight clone of vertical card rotating & melting back onto horizontal home card
+  // Close/reverse flight: animate 1 lightweight clone shrinking straight onto home target
   if (reverse && fromEl && doc?.body && typeof fromEl.cloneNode === 'function') {
     let ghost = null;
     try {
@@ -644,7 +640,7 @@ export function morphCardBetweenRects({
     ghost.querySelectorAll?.('.cc-slate-vtop, .cc-slate-vmid, .cc-slate-vbot').forEach((el) => {
       if (typeof el.animate === 'function') {
         el.animate([{ opacity: 1 }, { opacity: 0 }], {
-          duration: Math.round(durationMs * 0.45),
+          duration: Math.round(durationMs * 0.42),
           easing: 'ease-out',
           fill: 'forwards'
         });
@@ -652,9 +648,7 @@ export function morphCardBetweenRects({
     });
     doc.body.appendChild(ghost);
 
-    const endSx = flips ? Math.max(0.6, Math.min(1.4, toRect.height / fromRect.width)) : Math.max(0.6, Math.min(1.4, toRect.width / fromRect.width));
-    const endSy = flips ? Math.max(0.6, Math.min(1.4, toRect.width / fromRect.height)) : Math.max(0.6, Math.min(1.4, toRect.height / fromRect.height));
-    const rot = flips ? (toIsHoriz ? -90 : 90) : 0;
+    const endS = Math.max(0.55, Math.min(1.15, Math.min(toRect.width / fromRect.width, toRect.height / fromRect.height)));
     let done = false;
     const cleanup = () => {
       if (done) return;
@@ -664,9 +658,8 @@ export function morphCardBetweenRects({
     };
     const anim = ghost.animate(
       [
-        { transform: 'translate3d(0, 0, 0) rotateZ(0deg) scale(1, 1)', opacity: 1 },
-        { offset: 0.45, transform: `translate3d(${(-dx * 0.42).toFixed(1)}px, ${(-dy * 0.42).toFixed(1)}px, 0) rotateZ(${(rot * 0.45).toFixed(1)}deg) scale(0.96, 0.96)`, opacity: 0.85 },
-        { transform: `translate3d(${(-dx).toFixed(1)}px, ${(-dy).toFixed(1)}px, 0) rotateZ(${rot}deg) scale(${endSx.toFixed(4)}, ${endSy.toFixed(4)})`, opacity: 0 }
+        { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+        { transform: `translate3d(${(-dx).toFixed(1)}px, ${(-dy).toFixed(1)}px, 0) scale(${endS.toFixed(4)})`, opacity: 0 }
       ],
       { duration: durationMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
     );
@@ -675,14 +668,14 @@ export function morphCardBetweenRects({
     return;
   }
 
-  // Open/forward flight: melt fromEl surface out while rotating toEl from horizontal (-90deg) -> vertical (0deg)
+  // Open/forward flight: melt fromEl surface out straight while toEl glides upright into place
   if (!toEl || typeof toEl.animate !== 'function') {
     finishCallback?.();
     return;
   }
 
   let meltGhost = null;
-  if (flips && fromEl && doc?.body && typeof fromEl.cloneNode === 'function') {
+  if (fromEl && doc?.body && typeof fromEl.cloneNode === 'function') {
     try {
       meltGhost = fromEl.cloneNode(true);
       if (typeof meltGhost.removeAttribute === 'function') meltGhost.removeAttribute('id');
@@ -706,8 +699,8 @@ export function morphCardBetweenRects({
       doc.body.appendChild(meltGhost);
       meltGhost.animate(
         [
-          { transform: 'translate3d(0, 0, 0) rotateZ(0deg) scale(1)', opacity: 1 },
-          { transform: `translate3d(${(-dx * 0.45).toFixed(1)}px, ${(-dy * 0.45).toFixed(1)}px, 0) rotateZ(32deg) scale(0.92)`, opacity: 0 }
+          { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
+          { transform: `translate3d(${(-dx * 0.45).toFixed(1)}px, ${( -dy * 0.45).toFixed(1)}px, 0) scale(0.92)`, opacity: 0 }
         ],
         { duration: Math.round(durationMs * 0.48), easing: 'ease-out', fill: 'forwards' }
       );
@@ -716,18 +709,14 @@ export function morphCardBetweenRects({
     }
   }
 
-  const startSx = flips ? Math.max(0.6, Math.min(1.4, fromRect.height / toRect.width)) : Math.max(0.6, Math.min(1.4, fromRect.width / toRect.width));
-  const startSy = flips ? Math.max(0.6, Math.min(1.4, fromRect.width / toRect.height)) : Math.max(0.6, Math.min(1.4, fromRect.height / toRect.height));
-  const startRot = flips ? (toIsHoriz ? 90 : -90) : 0;
-
-  // Fade vertical foreground text in softly during the second half so text never looks sideways
+  const startS = Math.max(0.55, Math.min(1.2, Math.min(fromRect.width / toRect.width, fromRect.height / toRect.height)));
   toEl.querySelectorAll?.('.cc-slate-vtop, .cc-slate-vmid, .cc-slate-vbot').forEach((el) => {
     if (typeof el.animate === 'function') {
       el.animate(
         [{ opacity: 0 }, { opacity: 1 }],
         {
-          delay: Math.round(durationMs * 0.42),
-          duration: Math.round(durationMs * 0.52),
+          delay: Math.round(durationMs * 0.35),
+          duration: Math.round(durationMs * 0.55),
           easing: 'ease-out',
           fill: 'both'
         }
@@ -747,16 +736,11 @@ export function morphCardBetweenRects({
   const anim = toEl.animate(
     [
       {
-        transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) rotateZ(${startRot}deg) scale(${startSx.toFixed(4)}, ${startSy.toFixed(4)})`,
-        opacity: flips ? 0.15 : 0.35
+        transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${startS.toFixed(4)})`,
+        opacity: 0.2
       },
       {
-        offset: 0.46,
-        transform: `translate3d(${(dx * 0.32).toFixed(1)}px, ${(dy * 0.32).toFixed(1)}px, 0) rotateZ(${(startRot * 0.35).toFixed(1)}deg) scale(1.03, 1.03)`,
-        opacity: 0.92
-      },
-      {
-        transform: 'translate3d(0, 0, 0) rotateZ(0deg) scale(1, 1)',
+        transform: 'translate3d(0, 0, 0) scale(1)',
         opacity: 1
       }
     ],
