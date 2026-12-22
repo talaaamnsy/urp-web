@@ -57,7 +57,7 @@ import {
   switchManualDraftType
 } from './ui/manualModal.js';
 import { renderMencariTab, renderSearchResultsSection, createSearchUiState, getActiveSearchFilterCount, renderSearchDrawerFilterLabels } from './ui/searchView.js';
-import { renderPengaturanTab, renderCurrencyListItems } from './ui/settingsView.js';
+import { renderPengaturanTab, renderCurrencyListItems, APP_VERSION } from './ui/settingsView.js';
 import { shouldShowWelcomeScreen, renderWelcomeScreen, startWelcomeMascotController } from './ui/welcomeView.js';
 import { scanReceiptViaApi } from './platform/receiptScanner.js';
 import { parseReceiptTextFallback } from './core/receiptParser.js';
@@ -4759,6 +4759,14 @@ function bindWalletCardEvents(root) {
             ? await navigator.serviceWorker.getRegistration()
             : null
         );
+        let remoteRev = null;
+        if (typeof fetch === 'function') {
+          const probe = await fetch(`./urp-sw.js?t=${Date.now()}`, { cache: 'no-store' });
+          if (!probe.ok) throw new Error('UPDATE_PROBE_FAILED');
+          const swText = await probe.text().catch(() => '');
+          const match = swText.match(/OTA revision:\s*(v[0-9.]+)/i);
+          if (match) remoteRev = match[1];
+        }
         if (reg) {
           try {
             await reg.update();
@@ -4768,27 +4776,34 @@ function bindWalletCardEvents(root) {
               : null;
           }
         }
-        if (!reg) {
-          const probe = typeof fetch === 'function'
-            ? await fetch('./urp-sw.js', { cache: 'no-store' })
-            : null;
-          if (probe && !probe.ok) throw new Error('UPDATE_PROBE_FAILED');
-          ui = { ...ui, appUpdateStatus: 'latest' };
-          showStatusToast('Aplikasi sudah versi terbaru (v63)', 'success');
-          render();
-          return;
-        }
-        if (reg.waiting || reg.installing) {
+        const hasNewRev = Boolean(remoteRev && remoteRev !== APP_VERSION);
+        if ((reg && (reg.waiting || reg.installing)) || hasNewRev) {
           ui = { ...ui, appUpdateStatus: 'ready' };
-          showStatusToast('Pembaruan ditemukan, memuat ulang…', 'success');
+          showStatusToast(`Pembaruan ${remoteRev || 'baru'} ditemukan, memuat ulang…`, 'success');
           render();
+          if (typeof caches !== 'undefined' && caches?.keys) {
+            const keys = await caches.keys().catch(() => []);
+            await Promise.all(keys.map((k) => caches.delete(k).catch(() => false)));
+          }
+          if (typeof fetch === 'function') {
+            await Promise.all([
+              fetch('./urp.html', { cache: 'reload' }).catch(() => {}),
+              fetch('./src/css/app.css', { cache: 'reload' }).catch(() => {}),
+              fetch('./src/js/main.js', { cache: 'reload' }).catch(() => {}),
+              fetch('./src/js/ui/settingsView.js', { cache: 'reload' }).catch(() => {})
+            ]);
+          }
           setTimeout(() => {
-            if (typeof window !== 'undefined') window.location.reload();
-          }, 420);
+            if (typeof window !== 'undefined') {
+              const nextUrl = new URL(window.location.href);
+              nextUrl.searchParams.set('ota', remoteRev || String(Date.now()));
+              window.location.replace(nextUrl.toString());
+            }
+          }, 380);
           return;
         }
         ui = { ...ui, appUpdateStatus: 'latest' };
-        showStatusToast('Aplikasi sudah versi terbaru (v63)', 'success');
+        showStatusToast(`Aplikasi sudah versi terbaru (${APP_VERSION})`, 'success');
         render();
       } catch {
         ui = { ...ui, appUpdateStatus: 'latest' };
