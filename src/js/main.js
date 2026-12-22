@@ -4275,6 +4275,12 @@ function bindWalletCardEvents(root) {
       }
     };
 
+    frontCard.addEventListener('touchmove', (e) => {
+      if (active && !longFired) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+
     frontCard.addEventListener('pointermove', (e) => {
       if (!active || longFired) return;
       const mx = e.clientX - startX;
@@ -4282,6 +4288,10 @@ function bindWalletCardEvents(root) {
       if (my > 10 && Math.abs(my) > Math.abs(mx) * 1.15) {
         moved = true;
         clearHold();
+        if (!pointerCaptured) {
+          pointerCaptured = true;
+          try { frontCard.setPointerCapture?.(e.pointerId); } catch {}
+        }
         const pullY = Math.min(48, my * 0.35);
         frontCard.style.transition = 'none';
         frontCard.style.transform = `translate3d(0, ${pullY.toFixed(1)}px, 0) scale(${(1 - pullY * 0.0008).toFixed(4)})`;

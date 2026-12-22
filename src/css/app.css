@@ -5693,7 +5693,7 @@ html[data-theme="cream"] .theme-seg-btn.is-active {
   transition: transform 300ms var(--ease-out), opacity 260ms var(--ease-out);
   will-change: transform;
   cursor: pointer;
-  touch-action: pan-y;
+  touch-action: none;
   user-select: none;
 }
 
