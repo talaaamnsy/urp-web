@@ -1005,14 +1005,22 @@ function closeManualModalAnimated(root) {
     render();
     return;
   }
+  if (modalEl.dataset.closing === '1') return;
+  modalEl.dataset.closing = '1';
   modalEl.classList.remove('is-entering');
   backdropEl?.classList.remove('is-entering');
+  void modalEl.offsetWidth;
   modalEl.classList.add('is-closing');
   backdropEl?.classList.add('is-closing');
-  setTimeout(() => {
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
     ui = { ...ui, manualModal: null };
     render();
-  }, 220);
+  };
+  modalEl.addEventListener('animationend', finish, { once: true });
+  setTimeout(finish, 310);
 }
 
 function requestCloseManualModal(root, { force = false } = {}) {

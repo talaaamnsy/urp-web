@@ -4858,7 +4858,8 @@ html.is-theme-transitioning .urp-shell * {
 
 .manual-modal.is-closing {
   will-change: transform;
-  animation: urpFluidMorphClose 220ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
+  animation: urpFluidMorphClose 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  pointer-events: none;
 }
 
 @media (min-width: 768px) {
@@ -4866,12 +4867,12 @@ html.is-theme-transitioning .urp-shell * {
     animation: urpDesktopModalOpen 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
   .manual-modal.is-closing {
-    animation: urpDesktopModalClose 175ms cubic-bezier(0.32, 0, 0.67, 0) forwards;
+    animation: urpDesktopModalClose 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   }
 }
 
 .modal-backdrop {
-  transition: opacity 220ms var(--ease-out);
+  transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .modal-backdrop.is-entering {
