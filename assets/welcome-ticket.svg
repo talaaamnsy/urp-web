@@ -1,0 +1,59 @@
+<svg width="168" height="86" viewBox="0 0 168 86" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Tiket Travel CGK ke SIN">
+  <defs>
+    <linearGradient id="tktHeader" x1="0" y1="0" x2="168" y2="26" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f2342" />
+      <stop offset="68%" stop-color="#17345f" />
+      <stop offset="100%" stop-color="#20457a" />
+    </linearGradient>
+    <linearGradient id="tktBody" x1="0" y1="22" x2="168" y2="82" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f8fafc" />
+      <stop offset="100%" stop-color="#e5eaf1" />
+    </linearGradient>
+    <linearGradient id="tktSatinSheen" x1="4" y1="6" x2="164" y2="76" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.28" />
+      <stop offset="42%" stop-color="#ffffff" stop-opacity="0.03" />
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0.14" />
+    </linearGradient>
+    <path id="tktShape" d="M12 6 H112 A6 6 0 0 0 124 6 H156 Q164 6 164 14 V68 Q164 76 156 76 H124 A6 6 0 0 0 112 76 H12 Q4 76 4 68 V14 Q4 6 12 6 Z" />
+    <clipPath id="tktClip">
+      <use href="#tktShape" />
+    </clipPath>
+  </defs>
+
+  <use href="#tktShape" transform="translate(0 3.5)" fill="#0a162a" />
+  <g clip-path="url(#tktClip)">
+    <rect x="4" y="6" width="160" height="70" fill="url(#tktBody)" />
+    <rect x="4" y="6" width="160" height="21" fill="url(#tktHeader)" />
+    <rect x="4" y="25.5" width="160" height="2" fill="#f59e0b" />
+    <text x="14" y="19" fill="#f8fafc" font-size="6.4" font-weight="800" letter-spacing="1.1" font-family="system-ui, -apple-system, sans-serif">BOARDING PASS</text>
+    <circle cx="103" cy="16.5" r="2.5" fill="#f59e0b" />
+    <text x="129" y="19" fill="#fde68a" font-size="6" font-weight="800" letter-spacing="0.6" font-family="system-ui, -apple-system, sans-serif">uRP TRIP</text>
+    <text x="14" y="48" fill="#0f172a" font-size="16" font-weight="900" letter-spacing="-0.4" font-family="system-ui, -apple-system, sans-serif">CGK</text>
+    <line x1="51" y1="43" x2="69" y2="43" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2 2" />
+    <path d="M58 43 L62 43 L65 39.5 L66.5 39.5 L64.5 43 L67.8 43 L69.2 41.2 L70.2 41.2 L69.3 43.2 L70.2 45.2 L69.2 45.2 L67.8 43.4 L64.5 43.4 L66.5 46.9 L65 46.9 L62 43.4 L58 43.4 Z" fill="#f59e0b" transform="translate(-3.5 -0.2)" />
+    <text x="74" y="48" fill="#0f172a" font-size="16" font-weight="900" letter-spacing="-0.4" font-family="system-ui, -apple-system, sans-serif">SIN</text>
+    <text x="14" y="61" fill="#64748b" font-size="5" font-weight="700" letter-spacing="0.5" font-family="system-ui, -apple-system, sans-serif">GATE</text>
+    <text x="14" y="69" fill="#0f172a" font-size="7.5" font-weight="800" font-family="system-ui, -apple-system, sans-serif">D4</text>
+    <text x="45" y="61" fill="#64748b" font-size="5" font-weight="700" letter-spacing="0.5" font-family="system-ui, -apple-system, sans-serif">DATE</text>
+    <text x="45" y="69" fill="#0f172a" font-size="7.5" font-weight="800" font-family="system-ui, -apple-system, sans-serif">19 DEC</text>
+    <text x="81" y="61" fill="#64748b" font-size="5" font-weight="700" letter-spacing="0.5" font-family="system-ui, -apple-system, sans-serif">FLIGHT</text>
+    <text x="81" y="69" fill="#0f172a" font-size="7.5" font-weight="800" font-family="system-ui, -apple-system, sans-serif">UR 26</text>
+    <line x1="118" y1="14" x2="118" y2="68" stroke="#94a3b8" stroke-width="1" stroke-dasharray="2.4 2.4" />
+    <text x="128" y="38" fill="#64748b" font-size="5.2" font-weight="700" letter-spacing="0.6" font-family="system-ui, -apple-system, sans-serif">SEAT</text>
+    <text x="128" y="51" fill="#0f2342" font-size="13" font-weight="900" font-family="system-ui, -apple-system, sans-serif">12A</text>
+    <g transform="translate(128, 56)" fill="#0f172a">
+      <rect x="0" y="0" width="1.6" height="12" />
+      <rect x="2.8" y="0" width="0.9" height="12" />
+      <rect x="4.9" y="0" width="2.2" height="12" />
+      <rect x="8.3" y="0" width="1" height="12" />
+      <rect x="10.5" y="0" width="1.8" height="12" />
+      <rect x="13.5" y="0" width="0.9" height="12" />
+      <rect x="15.6" y="0" width="2.4" height="12" />
+      <rect x="19.2" y="0" width="1.1" height="12" />
+      <rect x="21.5" y="0" width="1.8" height="12" />
+      <rect x="24.5" y="0" width="1.2" height="12" />
+    </g>
+    <use href="#tktShape" fill="url(#tktSatinSheen)" />
+  </g>
+  <use href="#tktShape" stroke="#cbd5e1" stroke-opacity="0.72" stroke-width="0.9" />
+</svg>
