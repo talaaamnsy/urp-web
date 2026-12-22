@@ -1643,8 +1643,9 @@ function syncSearchUiInPlace(root, { animateResults = false } = {}) {
       const key = ctrl.dataset.searchFilter;
       const val = sUi[key] || '';
       if (ctrl.value !== val) ctrl.value = val;
-      ctrl.closest('.sf-pill')?.classList.toggle('is-filled', Boolean(val));
-      const textEl = ctrl.closest('.sf-pill')?.querySelector(`[data-sf-text="${key}"]`);
+      const rowEl = ctrl.closest('.search-uimenu-row, .sf-pill');
+      rowEl?.classList.toggle('is-filled', Boolean(val));
+      const textEl = rowEl?.querySelector(`[data-sf-text="${key}"]`);
       if (textEl && labelMap[key]) textEl.textContent = val ? labelMap[key] : '';
     });
   }
