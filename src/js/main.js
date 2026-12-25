@@ -6391,9 +6391,14 @@ function bindWalletCardEvents(root) {
   });
 
   let ccClosing = false;
-  const closeCustomCardSheetSmooth = () => {
+  const closeCustomCardSheetSmooth = (handoff = null) => {
     if (ccClosing) return;
-    if (typeof document !== 'undefined' && document.body) {
+    const handoffProxy = handoff?.activeProxy || null;
+    const handoffRect = handoff?.rect || null;
+    const startSheetOp = Number.isFinite(handoff?.startSheetOpacity) ? handoff.startSheetOpacity : 1;
+    const startBackdropOp = Number.isFinite(handoff?.startBackdropOpacity) ? handoff.startBackdropOpacity : 1;
+    const landingMs = Number.isFinite(handoff?.landingMs) ? handoff.landingMs : 540;
+    if (typeof document !== 'undefined' && document.body && !handoffProxy) {
       document.body.querySelectorAll('.urp-pull-morph-proxy, .urp-pull-scrim').forEach((n) => n.remove());
     }
     const sheetEl = root.querySelector('#urp-custom-card-sheet');
@@ -6405,6 +6410,7 @@ function bindWalletCardEvents(root) {
       render();
     };
     if (!sheetEl || prefersReducedMotion()) {
+      if (handoffProxy?.remove) handoffProxy.remove();
       finalize();
       return;
     }
@@ -6423,8 +6429,9 @@ function bindWalletCardEvents(root) {
       typeof homeCard.getBoundingClientRect === 'function'
     ) {
       const snap = captureCardSnapshot(sourceCard);
+      const fromRect = handoffRect && handoffRect.width > 0 && handoffRect.height > 0 ? handoffRect : snap.rect;
       const toRect = homeCard.getBoundingClientRect();
-      if (snap.rect && snap.rect.width > 0 && snap.rect.height > 0 && toRect.width > 0 && toRect.height > 0) {
+      if (fromRect && fromRect.width > 0 && fromRect.height > 0 && toRect.width > 0 && toRect.height > 0) {
         const backdropEl = sheetEl.closest('.sheet-backdrop');
         sheetEl.querySelectorAll(
           '.cc-slate-hero, .cc-slate-bottom-dock, .cc-sticky-chrome, .cc-inline-stats, .cc-wallet-pills, .cc-studio-tabs, .custom-card-body'
@@ -6433,48 +6440,399 @@ function bindWalletCardEvents(root) {
             el.animate(
               [
                 { transform: 'translate3d(0, 0, 0)', opacity: 1 },
-                { transform: 'translate3d(0, 10px, 0)', opacity: 0 }
+                { transform: `translate3d(0, ${handoffProxy ? -12 : 14}px, 0)`, opacity: 0 }
               ],
-              { duration: 300, easing: 'ease-out', fill: 'forwards' }
+              { duration: Math.round(landingMs * 0.62), easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
             );
           }
         });
         [sourceCard.previousElementSibling, sourceCard.nextElementSibling].forEach((el) => {
           if (el && typeof el.animate === 'function') {
-            el.animate([{ opacity: 0.62 }, { opacity: 0 }], { duration: 260, easing: 'ease-out', fill: 'forwards' });
+            el.animate([{ opacity: el.style.opacity || '0.62' }, { opacity: 0 }], {
+              duration: Math.round(landingMs * 0.52),
+              easing: 'ease-out',
+              fill: 'forwards'
+            });
           }
         });
         if (typeof sheetEl.animate === 'function') {
           sheetEl.animate(
             [
-              { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-              { opacity: 0, transform: 'translate3d(0, 26px, 0)' }
+              { opacity: startSheetOp, transform: 'translate3d(0, 0, 0)' },
+              { opacity: 0, transform: `translate3d(0, ${handoffProxy ? -16 : 22}px, 0)` }
             ],
-            { duration: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+            { duration: Math.round(landingMs * 0.72), easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
           );
         }
         if (backdropEl && typeof backdropEl.animate === 'function') {
-          backdropEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, easing: 'ease-out', fill: 'forwards' });
+          backdropEl.animate([{ opacity: startBackdropOp }, { opacity: 0 }], {
+            duration: Math.round(landingMs * 0.80),
+            easing: 'ease-out',
+            fill: 'forwards'
+          });
         }
         sourceCard.style.opacity = '0';
+        homeCard.style.transition = 'none';
+        homeCard.style.opacity = '0';
         morphCardBetweenRects({
           fromEl: sourceCard,
-          fromRect: snap.rect,
+          fromRect,
           toEl: homeCard,
           toRect,
+          activeProxy: handoffProxy,
           reverse: true,
-          durationMs: 500,
+          durationMs: landingMs,
           onDone: finalize
         });
         return;
       }
     }
+    if (handoffProxy?.remove) handoffProxy.remove();
     runSharedElementCollapse(sheetEl, finalize, {
       originKey: 'wallet-card',
       fallbackSelector: '.urp-wallet-card[data-depth="0"]',
       durationMs: 420
     });
   };
+
+  if (slateTrack && !slateTrack.dataset.slatePushBackBound) {
+    slateTrack.dataset.slatePushBackBound = '1';
+    let pbActive = false;
+    let pbEngaged = false;
+    let pbStartX = 0;
+    let pbStartY = 0;
+    let pbLastY = 0;
+    let pbLastTs = 0;
+    let pbVy = 0;
+    let pbCurrentY = 0;
+    let pbCard = null;
+    let pbHomeCard = null;
+    let pbSheetEl = null;
+    let pbBackdropEl = null;
+    let pbFromRect = null;
+    let pbToRect = null;
+    let pbProxy = null;
+    let pbHLayer = null;
+    let pbVLayer = null;
+    let pbRafId = null;
+    let pbSheetOp = 1;
+    let pbBackdropOp = 1;
+
+    const cleanupPushBack = () => {
+      if (pbRafId && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(pbRafId);
+        pbRafId = null;
+      }
+      slateTrack.style.overflowX = '';
+      if (pbProxy) {
+        pbProxy.remove();
+        pbProxy = null;
+      }
+      pbHLayer = null;
+      pbVLayer = null;
+      if (pbCard?.style) pbCard.style.opacity = '';
+      if (pbHomeCard?.style) {
+        pbHomeCard.style.transition = '';
+        pbHomeCard.style.opacity = '';
+      }
+      if (pbSheetEl?.style) pbSheetEl.style.opacity = '';
+      if (pbBackdropEl?.style) pbBackdropEl.style.opacity = '';
+      [pbCard?.previousElementSibling, pbCard?.nextElementSibling].forEach((sib) => {
+        if (sib?.style) sib.style.opacity = '';
+      });
+    };
+
+    const createPushBackProxy = (activeCard, homeCard) => {
+      if (typeof document === 'undefined' || !document.body) return false;
+      const fromR = activeCard.getBoundingClientRect();
+      const toR = homeCard.getBoundingClientRect();
+      if (fromR.width <= 0 || fromR.height <= 0 || toR.width <= 0 || toR.height <= 0) return false;
+      pbFromRect = fromR;
+      pbToRect = toR;
+
+      const styleTokens = Array.from(activeCard.classList || []).filter(
+        (c) => c.startsWith('wc-style-') || c === 'has-custom-surface' || c === 'is-light-surface'
+      );
+      const proxy = document.createElement('div');
+      proxy.className = ['urp-wallet-card', ...styleTokens, 'urp-pull-morph-proxy'].join(' ');
+      const surf = activeCard.getAttribute('style') || homeCard.getAttribute('style') || '';
+      if (surf) proxy.setAttribute('style', surf);
+      Object.assign(proxy.style, {
+        position: 'fixed',
+        zIndex: '9999',
+        left: `${fromR.left.toFixed(1)}px`,
+        top: `${fromR.top.toFixed(1)}px`,
+        width: `${fromR.width.toFixed(1)}px`,
+        height: `${fromR.height.toFixed(1)}px`,
+        margin: '0',
+        padding: '0',
+        borderRadius: '24px',
+        pointerEvents: 'none',
+        overflow: 'hidden',
+        transition: 'none',
+        transform: 'translate3d(0, 0, 0)',
+        opacity: '1',
+        boxSizing: 'border-box'
+      });
+
+      const artNode = activeCard.querySelector('.wc-art') || homeCard.querySelector('.wc-art');
+      if (artNode && typeof artNode.cloneNode === 'function') {
+        const artClone = artNode.cloneNode(true);
+        if (artClone.style) {
+          artClone.style.objectFit = 'cover';
+          artClone.style.width = '100%';
+          artClone.style.height = '100%';
+        }
+        proxy.appendChild(artClone);
+      }
+
+      const hLayer = document.createElement('div');
+      hLayer.setAttribute('data-proxy-horiz', '1');
+      Object.assign(hLayer.style, {
+        position: 'absolute',
+        inset: '0',
+        padding: '18px 20px 16px',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        pointerEvents: 'none',
+        zIndex: '1',
+        opacity: '0'
+      });
+      ['.wc-top-row', '.wc-mid-row', '.wc-bot-row'].forEach((sel) => {
+        const row = homeCard.querySelector(sel);
+        if (row && typeof row.cloneNode === 'function') hLayer.appendChild(row.cloneNode(true));
+      });
+      const vNameTxt = activeCard.querySelector('.cc-slate-vname')?.textContent;
+      const hNameEl = hLayer.querySelector('.wc-name');
+      if (vNameTxt && hNameEl) hNameEl.textContent = vNameTxt;
+
+      const vLayer = document.createElement('div');
+      vLayer.setAttribute('data-proxy-vert', '1');
+      Object.assign(vLayer.style, {
+        position: 'absolute',
+        inset: '0',
+        padding: '20px',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        pointerEvents: 'none',
+        zIndex: '1',
+        opacity: '1'
+      });
+      ['.cc-slate-vtop', '.cc-slate-vmid', '.cc-slate-vbot'].forEach((sel) => {
+        const row = activeCard.querySelector(sel);
+        if (row && typeof row.cloneNode === 'function') vLayer.appendChild(row.cloneNode(true));
+      });
+
+      proxy.append(hLayer, vLayer);
+      document.body.appendChild(proxy);
+      activeCard.style.opacity = '0';
+      homeCard.style.transition = 'none';
+      homeCard.style.opacity = '0';
+      pbProxy = proxy;
+      pbHLayer = hLayer;
+      pbVLayer = vLayer;
+      return true;
+    };
+
+    const applyPushBackFrame = () => {
+      pbRafId = null;
+      if (!pbEngaged || !pbProxy || !pbFromRect || !pbToRect) return;
+      const upDist = Math.max(0, -pbCurrentY);
+      const rawP = upDist / 145;
+      const p = rawP <= 1 ? rawP : Math.min(1.04, 1 + (rawP - 1) * 0.12);
+      const shapeP = Math.min(1, p);
+      const curL = pbFromRect.left + (pbToRect.left - pbFromRect.left) * shapeP;
+      const curT = pbFromRect.top + (pbToRect.top - pbFromRect.top) * p;
+      const curW = pbFromRect.width + (pbToRect.width - pbFromRect.width) * shapeP;
+      const curH = pbFromRect.height + (pbToRect.height - pbFromRect.height) * shapeP;
+      const curR = 24 - 2 * shapeP;
+
+      pbProxy.style.left = `${curL.toFixed(1)}px`;
+      pbProxy.style.top = `${curT.toFixed(1)}px`;
+      pbProxy.style.width = `${curW.toFixed(1)}px`;
+      pbProxy.style.height = `${curH.toFixed(1)}px`;
+      pbProxy.style.borderRadius = `${curR.toFixed(1)}px`;
+
+      if (pbVLayer) pbVLayer.style.opacity = String(Math.max(0, 1 - shapeP * 2.1).toFixed(3));
+      if (pbHLayer) pbHLayer.style.opacity = String(Math.max(0, Math.min(1, (shapeP - 0.30) / 0.58)).toFixed(3));
+
+      pbSheetOp = Math.max(0, 1 - shapeP * 1.3);
+      pbBackdropOp = Math.max(0.08, 1 - shapeP * 0.90);
+      if (pbSheetEl?.style) pbSheetEl.style.opacity = pbSheetOp.toFixed(3);
+      if (pbBackdropEl?.style) pbBackdropEl.style.opacity = pbBackdropOp.toFixed(3);
+      const sibOp = (0.62 * Math.max(0, 1 - shapeP * 1.6)).toFixed(3);
+      [pbCard?.previousElementSibling, pbCard?.nextElementSibling].forEach((sib) => {
+        if (sib?.style) sib.style.opacity = sibOp;
+      });
+    };
+
+    slateTrack.addEventListener('pointerdown', (e) => {
+      if (e.button && e.button !== 0) return;
+      if (ccClosing || prefersReducedMotion()) return;
+      const activeBtn = e.target.closest('.cc-slate-vcard.is-active');
+      if (!activeBtn) return;
+      pbActive = true;
+      pbEngaged = false;
+      pbStartX = e.clientX;
+      pbStartY = e.clientY;
+      pbLastY = e.clientY;
+      pbLastTs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      pbVy = 0;
+      pbCurrentY = 0;
+      pbCard = activeBtn;
+      pbHomeCard = root.querySelector('.urp-wallet-card[data-depth="0"]');
+      pbSheetEl = root.querySelector('#urp-custom-card-sheet');
+      pbBackdropEl = pbSheetEl?.closest('.sheet-backdrop') || null;
+      pbSheetOp = 1;
+      pbBackdropOp = 1;
+    });
+
+    slateTrack.addEventListener(
+      'touchmove',
+      (e) => {
+        if (pbActive && pbEngaged) e.preventDefault();
+      },
+      { passive: false }
+    );
+
+    slateTrack.addEventListener('pointermove', (e) => {
+      if (!pbActive) return;
+      const mx = e.clientX - pbStartX;
+      const my = e.clientY - pbStartY;
+      if (!pbEngaged && my < -12 && Math.abs(my) > Math.abs(mx) * 1.25) {
+        if (!pbCard?.isConnected || !pbHomeCard?.isConnected || !createPushBackProxy(pbCard, pbHomeCard)) {
+          pbActive = false;
+          return;
+        }
+        pbEngaged = true;
+        slateTrack.style.overflowX = 'hidden';
+        try {
+          slateTrack.setPointerCapture(e.pointerId);
+        } catch {}
+      }
+      if (!pbEngaged) return;
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const dt = Math.max(8, now - pbLastTs);
+      pbVy = pbVy * 0.55 + ((e.clientY - pbLastY) / dt) * 0.45;
+      pbLastY = e.clientY;
+      pbLastTs = now;
+      pbCurrentY = my;
+      if (!pbRafId && typeof requestAnimationFrame === 'function') {
+        pbRafId = requestAnimationFrame(applyPushBackFrame);
+      } else if (typeof requestAnimationFrame !== 'function') {
+        applyPushBackFrame();
+      }
+    });
+
+    const endPushBack = () => {
+      if (!pbActive) return;
+      const wasEngaged = pbEngaged;
+      const finalY = pbCurrentY;
+      const finalVy = pbVy;
+      pbActive = false;
+      pbEngaged = false;
+      slateTrack.style.overflowX = '';
+      if (!wasEngaged) return;
+      if (pbRafId && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(pbRafId);
+        pbRafId = null;
+      }
+      if (pbProxy) applyPushBackFrame();
+      const upDist = -finalY;
+      if (upDist > 62 || (finalVy < -0.4 && upDist > 24)) {
+        const handedProxy = pbProxy;
+        const handedRect = handedProxy ? handedProxy.getBoundingClientRect() : pbFromRect;
+        const distFactor = Math.max(0.18, 1 - Math.min(1, upDist / 145));
+        const speedTrim = Math.min(90, Math.max(0, -finalVy * 45));
+        const landingMs = Math.max(360, Math.min(520, Math.round(410 + distFactor * 100 - speedTrim)));
+        pbProxy = null;
+        pbHLayer = null;
+        pbVLayer = null;
+        if (pbSheetEl?.style) pbSheetEl.style.opacity = '';
+        if (pbBackdropEl?.style) pbBackdropEl.style.opacity = '';
+        [pbCard?.previousElementSibling, pbCard?.nextElementSibling].forEach((sib) => {
+          if (sib?.style) sib.style.opacity = '';
+        });
+        closeCustomCardSheetSmooth({
+          activeProxy: handedProxy,
+          rect: handedRect,
+          landingMs,
+          startSheetOpacity: pbSheetOp,
+          startBackdropOpacity: pbBackdropOp
+        });
+        return;
+      }
+      if (pbProxy && pbFromRect && typeof pbProxy.animate === 'function') {
+        const proxyRef = pbProxy;
+        const hRef = pbHLayer;
+        const vRef = pbVLayer;
+        const cardRef = pbCard;
+        const homeRef = pbHomeCard;
+        const sheetRef = pbSheetEl;
+        const backRef = pbBackdropEl;
+        const target = pbFromRect;
+        pbProxy = null;
+        pbHLayer = null;
+        pbVLayer = null;
+        if (sheetRef?.style && typeof sheetRef.animate === 'function') {
+          sheetRef.animate([{ opacity: pbSheetOp }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
+          sheetRef.style.opacity = '';
+        }
+        if (backRef?.style && typeof backRef.animate === 'function') {
+          backRef.animate([{ opacity: pbBackdropOp }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
+          backRef.style.opacity = '';
+        }
+        [cardRef?.previousElementSibling, cardRef?.nextElementSibling].forEach((sib) => {
+          if (sib?.style) sib.style.opacity = '';
+        });
+        if (vRef && typeof vRef.animate === 'function') {
+          vRef.animate([{ opacity: vRef.style.opacity || '0' }, { opacity: 1 }], { duration: 280, easing: 'ease-out', fill: 'forwards' });
+        }
+        if (hRef && typeof hRef.animate === 'function') {
+          hRef.animate([{ opacity: hRef.style.opacity || '0' }, { opacity: 0 }], { duration: 220, easing: 'ease-out', fill: 'forwards' });
+        }
+        const springBack = proxyRef.animate(
+          [
+            {
+              left: proxyRef.style.left,
+              top: proxyRef.style.top,
+              width: proxyRef.style.width,
+              height: proxyRef.style.height,
+              borderRadius: proxyRef.style.borderRadius || '23px'
+            },
+            {
+              left: `${target.left.toFixed(1)}px`,
+              top: `${target.top.toFixed(1)}px`,
+              width: `${target.width.toFixed(1)}px`,
+              height: `${target.height.toFixed(1)}px`,
+              borderRadius: '24px'
+            }
+          ],
+          { duration: 360, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+        );
+        let done = false;
+        const restore = () => {
+          if (done) return;
+          done = true;
+          if (cardRef?.style) cardRef.style.opacity = '';
+          if (homeRef?.style) {
+            homeRef.style.transition = '';
+            homeRef.style.opacity = '';
+          }
+          proxyRef.remove();
+        };
+        springBack.finished.then(restore, restore);
+        setTimeout(restore, 400);
+      } else {
+        cleanupPushBack();
+      }
+    };
+
+    slateTrack.addEventListener('pointerup', endPushBack);
+    slateTrack.addEventListener('pointercancel', endPushBack);
+  }
 
   const ccBackdrop = root.querySelector('.sheet-backdrop[data-action="cancel-custom-card"]');
   if (ccBackdrop && !ccBackdrop.dataset.ccBackdropBound) {

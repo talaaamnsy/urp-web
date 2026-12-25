@@ -610,107 +610,238 @@ export function morphCardBetweenRects({
     return;
   }
 
-  // Close/reverse flight: shrink lightweight clone straight back onto Home card
-  if (reverse && fromEl && typeof fromEl.cloneNode === 'function') {
-    let ghost = null;
-    try {
-      ghost = fromEl.cloneNode(true);
-    } catch {
-      ghost = null;
-    }
-    if (!ghost || typeof ghost.animate !== 'function') {
-      finishCallback?.();
-      return;
-    }
-    if (typeof ghost.removeAttribute === 'function') ghost.removeAttribute('id');
-    ghost.querySelectorAll?.('[id]').forEach((el) => el.removeAttribute('id'));
-    Object.assign(ghost.style, {
-      position: 'fixed',
-      zIndex: '9999',
-      left: `${fromRect.left.toFixed(1)}px`,
-      top: `${fromRect.top.toFixed(1)}px`,
-      width: `${fromRect.width.toFixed(1)}px`,
-      height: `${fromRect.height.toFixed(1)}px`,
-      margin: '0',
-      pointerEvents: 'none',
-      transformOrigin: 'center center',
-      visibility: 'visible',
-      opacity: '1',
-      willChange: 'transform, opacity'
-    });
-    ghost.querySelectorAll?.('.cc-slate-vtop, .cc-slate-vmid, .cc-slate-vbot').forEach((el) => {
-      if (typeof el.animate === 'function') {
-        el.animate([{ opacity: 1 }, { opacity: 0 }], {
-          duration: Math.round(durationMs * 0.42),
-          easing: 'ease-out',
-          fill: 'forwards'
-        });
-      }
-    });
-    doc.body.appendChild(ghost);
-
-    const dx = (fromRect.left + fromRect.width / 2) - (toRect.left + toRect.width / 2);
-    const dy = (fromRect.top + fromRect.height / 2) - (toRect.top + toRect.height / 2);
-    const endS = Math.max(0.55, Math.min(1.15, Math.min(toRect.width / fromRect.width, toRect.height / fromRect.height)));
-    let done = false;
-    const cleanup = () => {
-      if (done) return;
-      done = true;
-      ghost.remove();
-      finishCallback?.();
-    };
-    const anim = ghost.animate(
-      [
-        { transform: 'translate3d(0, 0, 0) scale(1)', opacity: 1 },
-        { transform: `translate3d(${(-dx).toFixed(1)}px, ${(-dy).toFixed(1)}px, 0) scale(${endS.toFixed(4)})`, opacity: 0 }
-      ],
-      { duration: durationMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
-    );
-    anim.finished.then(cleanup, cleanup);
-    setTimeout(cleanup, durationMs + 40);
-    return;
-  }
-
-  const revealTargetAndDissolve = (el, onFinish) => {
+  const revealTargetAndDissolve = (el, onFinish, { callOnFinishBeforeFade = false } = {}) => {
     if (toEl?.style) {
       toEl.style.transition = 'none';
       toEl.style.opacity = '1';
     }
     const clearTargetStyle = () => {
-      if (toEl?.style) {
+      if (toEl?.isConnected && toEl?.style) {
         toEl.style.transition = '';
         toEl.style.opacity = '';
       }
     };
     const beginFade = () => {
+      if (callOnFinishBeforeFade) {
+        clearTargetStyle();
+        onFinish?.();
+      }
       if (typeof el.animate === 'function') {
         let faded = false;
         const doneFade = () => {
           if (faded) return;
           faded = true;
           el.remove();
+          if (!callOnFinishBeforeFade) {
+            clearTargetStyle();
+            onFinish?.();
+          }
+        };
+        const fadeAnim = el.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: 85,
+          easing: 'ease-out',
+          fill: 'forwards'
+        });
+        fadeAnim.finished.then(doneFade, doneFade);
+        setTimeout(doneFade, 110);
+      } else {
+        el.remove();
+        if (!callOnFinishBeforeFade) {
           clearTargetStyle();
           onFinish?.();
-        };
-      const fadeAnim = el.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: 85,
-        easing: 'ease-out',
-        fill: 'forwards'
-      });
-      fadeAnim.finished.then(doneFade, doneFade);
-      setTimeout(doneFade, 110);
+        }
+      }
+    };
+    if (typeof win?.requestAnimationFrame === 'function') {
+      win.requestAnimationFrame(beginFade);
     } else {
-      el.remove();
-      clearTargetStyle();
-      onFinish?.();
+      beginFade();
     }
   };
-  if (typeof win?.requestAnimationFrame === 'function') {
-    win.requestAnimationFrame(beginFade);
-  } else {
-    beginFade();
+
+  // Close/reverse flight: continuously morph portrait Slate card back into horizontal Home card
+  if (reverse) {
+    let revProxy = activeProxy || null;
+    if (!revProxy && fromEl && typeof doc.createElement === 'function') {
+      const styleTokens = Array.from(fromEl.classList || []).filter(
+        (c) => c.startsWith('wc-style-') || c === 'has-custom-surface' || c === 'is-light-surface'
+      );
+      revProxy = doc.createElement('div');
+      revProxy.className = ['urp-wallet-card', ...styleTokens, 'urp-pull-morph-proxy'].join(' ');
+      const surfaceStyle = fromEl.getAttribute('style') || toEl?.getAttribute?.('style') || '';
+      if (surfaceStyle) revProxy.setAttribute('style', surfaceStyle);
+      Object.assign(revProxy.style, {
+        position: 'fixed',
+        zIndex: '9999',
+        left: `${fromRect.left.toFixed(1)}px`,
+        top: `${fromRect.top.toFixed(1)}px`,
+        width: `${fromRect.width.toFixed(1)}px`,
+        height: `${fromRect.height.toFixed(1)}px`,
+        margin: '0',
+        padding: '0',
+        borderRadius: '24px',
+        pointerEvents: 'none',
+        overflow: 'hidden',
+        transition: 'none',
+        transform: 'translate3d(0, 0, 0)',
+        opacity: '1',
+        boxSizing: 'border-box'
+      });
+
+      const artNode = fromEl.querySelector?.('.wc-art') || toEl?.querySelector?.('.wc-art');
+      if (artNode && typeof artNode.cloneNode === 'function') {
+        const artClone = artNode.cloneNode(true);
+        if (artClone.style) {
+          artClone.style.objectFit = 'cover';
+          artClone.style.width = '100%';
+          artClone.style.height = '100%';
+        }
+        revProxy.appendChild(artClone);
+      }
+
+      const hLayer = doc.createElement('div');
+      hLayer.setAttribute('data-proxy-horiz', '1');
+      Object.assign(hLayer.style, {
+        position: 'absolute',
+        inset: '0',
+        padding: '18px 20px 16px',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        pointerEvents: 'none',
+        zIndex: '1',
+        opacity: '0'
+      });
+      if (toEl?.querySelector) {
+        ['.wc-top-row', '.wc-mid-row', '.wc-bot-row'].forEach((sel) => {
+          const row = toEl.querySelector(sel);
+          if (row && typeof row.cloneNode === 'function') {
+            hLayer.appendChild(row.cloneNode(true));
+          }
+        });
+        const vNameTxt = fromEl.querySelector?.('.cc-slate-vname')?.textContent;
+        const hNameEl = hLayer.querySelector('.wc-name');
+        if (vNameTxt && hNameEl) hNameEl.textContent = vNameTxt;
+      }
+
+      const vLayer = doc.createElement('div');
+      vLayer.setAttribute('data-proxy-vert', '1');
+      Object.assign(vLayer.style, {
+        position: 'absolute',
+        inset: '0',
+        padding: '20px',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        pointerEvents: 'none',
+        zIndex: '1',
+        opacity: '1'
+      });
+      ['.cc-slate-vtop', '.cc-slate-vmid', '.cc-slate-vbot'].forEach((sel) => {
+        const row = fromEl.querySelector?.(sel);
+        if (row && typeof row.cloneNode === 'function') {
+          vLayer.appendChild(row.cloneNode(true));
+        }
+      });
+
+      revProxy.append(hLayer, vLayer);
+      doc.body.appendChild(revProxy);
+    }
+
+    if (!revProxy || typeof revProxy.animate !== 'function') {
+      if (revProxy?.remove) revProxy.remove();
+      if (toEl?.style) {
+        toEl.style.transition = '';
+        toEl.style.opacity = '';
+      }
+      finishCallback?.();
+      return;
+    }
+
+    if (toEl?.style) {
+      toEl.style.transition = 'none';
+      toEl.style.opacity = '0';
+    }
+
+    const startLeft = parseFloat(revProxy.style.left) || fromRect.left;
+    const startTop = parseFloat(revProxy.style.top) || fromRect.top;
+    const startWidth = parseFloat(revProxy.style.width) || fromRect.width;
+    const startHeight = parseFloat(revProxy.style.height) || fromRect.height;
+    const startRadius = revProxy.style.borderRadius || '24px';
+
+    revProxy.querySelectorAll?.('[data-proxy-vert]').forEach((el) => {
+      const curOp = el.style.opacity || '1';
+      if (parseFloat(curOp) > 0.01 && typeof el.animate === 'function') {
+        el.animate([{ opacity: curOp }, { opacity: 0 }], {
+          duration: Math.round(durationMs * 0.44),
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'forwards'
+        });
+      } else if (el.style) {
+        el.style.opacity = '0';
+      }
+    });
+    revProxy.querySelectorAll?.('[data-proxy-horiz]').forEach((el) => {
+      const curOp = el.style.opacity || '0';
+      const curOpNum = parseFloat(curOp);
+      if (curOpNum < 0.99 && typeof el.animate === 'function') {
+        const hDelay = curOpNum < 0.05 ? Math.round(durationMs * 0.16) : 0;
+        el.animate([{ opacity: curOp }, { opacity: 1 }], {
+          delay: hDelay,
+          duration: Math.round(durationMs * 0.62),
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'forwards'
+        });
+      } else if (el.style) {
+        el.style.opacity = '1';
+      }
+    });
+
+    let done = false;
+    const cleanup = () => {
+      if (done) return;
+      done = true;
+      revealTargetAndDissolve(revProxy, finishCallback, { callOnFinishBeforeFade: true });
+    };
+    revProxy.style.willChange = 'left, top, width, height, border-radius, transform, opacity';
+    const anim = revProxy.animate(
+      [
+        {
+          left: `${startLeft.toFixed(1)}px`,
+          top: `${startTop.toFixed(1)}px`,
+          width: `${startWidth.toFixed(1)}px`,
+          height: `${startHeight.toFixed(1)}px`,
+          borderRadius: startRadius,
+          transform: 'translate3d(0, 0, 0) scale(1)',
+          offset: 0,
+          easing: 'cubic-bezier(0.16, 1, 0.3, 1)'
+        },
+        {
+          left: `${toRect.left.toFixed(1)}px`,
+          top: `${toRect.top.toFixed(1)}px`,
+          width: `${toRect.width.toFixed(1)}px`,
+          height: `${toRect.height.toFixed(1)}px`,
+          borderRadius: '22px',
+          transform: 'translate3d(0, -1.5px, 0) scale(0.995)',
+          offset: 0.78,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+        },
+        {
+          left: `${toRect.left.toFixed(1)}px`,
+          top: `${toRect.top.toFixed(1)}px`,
+          width: `${toRect.width.toFixed(1)}px`,
+          height: `${toRect.height.toFixed(1)}px`,
+          borderRadius: '22px',
+          transform: 'translate3d(0, 0, 0) scale(1)',
+          offset: 1
+        }
+      ],
+      { duration: durationMs, easing: 'linear', fill: 'forwards' }
+    );
+    anim.finished.then(cleanup, cleanup);
+    setTimeout(cleanup, durationMs + 50);
+    return;
   }
-};
 
 // Interactive handoff: morph the live pulled or hold-captured proxy seamlessly to exact toRect
 if (activeProxy && typeof activeProxy.animate === 'function') {
