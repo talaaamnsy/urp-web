@@ -4149,7 +4149,8 @@ function bindWalletCardEvents(root) {
       triggerHaptic('medium');
       const wid = frontCard.dataset.walletCardId || null;
       const snap = preSnap?.rect ? preSnap : captureCardSnapshot(frontCard);
-      const fromPulled = Boolean(preSnap?.rect);
+      const activeProxy = preSnap?.activeProxy || null;
+      const fromPulled = Boolean(activeProxy || preSnap?.rect);
       const targetAcc = (domain.accounts || []).find((a) => a.id === wid);
       const artId = targetAcc?.cardArtId || '';
       const matchedArt = artId ? CARD_ART_ASSETS.find((a) => a.id === artId) : null;
@@ -4165,22 +4166,25 @@ function bindWalletCardEvents(root) {
         customCardDraft: createCustomCardDraft(domain, wid)
       };
       render();
-      if (prefersReducedMotion() || !snap.rect || snap.rect.width <= 0 || snap.rect.height <= 0) return;
+      if (prefersReducedMotion() || !snap.rect || snap.rect.width <= 0 || snap.rect.height <= 0) {
+        if (activeProxy?.remove) activeProxy.remove();
+        return;
+      }
       const sheetEl = root.querySelector('#urp-custom-card-sheet');
       const activeVcard = root.querySelector('.cc-slate-vcard.is-active')
         || (wid ? root.querySelector(`[data-slate-pick="${wid}"]`) : null);
       const backdropEl = sheetEl?.closest('.sheet-backdrop');
       if (backdropEl && typeof backdropEl.animate === 'function') {
-        backdropEl.animate([{ opacity: fromPulled ? 0.45 : 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out', fill: 'none' });
+        backdropEl.animate([{ opacity: fromPulled ? 0.5 : 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out', fill: 'none' });
       }
       sheetEl?.querySelectorAll('.cc-sticky-chrome, .cc-slate-hero, .cc-slate-bottom-dock').forEach((el) => {
         if (typeof el.animate !== 'function') return;
         el.animate(
           [
-            { transform: 'translate3d(0, 14px, 0)', opacity: 0 },
-            { transform: 'translate3d(0, 0, 0)', opacity: 1 }
+            { opacity: 0, transform: 'translate3d(0, 10px, 0)' },
+            { opacity: 1, transform: 'translate3d(0, 0, 0)' }
           ],
-          { duration: 240, delay: 40, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' }
+          { duration: 240, delay: 30, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' }
         );
       });
       if (activeVcard && typeof activeVcard.getBoundingClientRect === 'function') {
@@ -4194,9 +4198,11 @@ function bindWalletCardEvents(root) {
           fromRect: snap.rect,
           toEl: activeVcard,
           toRect,
-          skipMeltGhost: fromPulled,
-          durationMs: fromPulled ? 280 : 360
+          activeProxy,
+          durationMs: fromPulled ? 280 : 340
         });
+      } else if (activeProxy?.remove) {
+        activeProxy.remove();
       }
     };
 
@@ -4205,9 +4211,165 @@ function bindWalletCardEvents(root) {
     let pullLastTs = 0;
     let pullVy = 0;
     let pullCurrentY = 0;
-    let pullBaseW = 345;
-    let pullBaseH = 205;
-    let pullFgRows = [];
+    let pullBaseRect = null;
+    let pullProxy = null;
+    let pullHorizLayer = null;
+    let pullVertLayer = null;
+    let pullRafId = null;
+
+    const cleanupPullProxy = () => {
+      if (pullRafId && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(pullRafId);
+        pullRafId = null;
+      }
+      if (pullProxy) {
+        pullProxy.remove();
+        pullProxy = null;
+      }
+      pullHorizLayer = null;
+      pullVertLayer = null;
+      pullBaseRect = null;
+    };
+
+    const createPullMorphProxy = () => {
+      if (!frontCard || typeof document === 'undefined' || !document.body) return null;
+      const r = frontCard.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return null;
+      pullBaseRect = r;
+
+      const proxy = document.createElement('div');
+      const cardStyleAttr = frontCard.getAttribute('style') || '';
+      proxy.className = `${frontCard.className} urp-pull-morph-proxy`;
+      proxy.setAttribute('style', cardStyleAttr);
+      Object.assign(proxy.style, {
+        position: 'fixed',
+        zIndex: '9999',
+        left: `${r.left.toFixed(1)}px`,
+        top: `${r.top.toFixed(1)}px`,
+        width: `${r.width.toFixed(1)}px`,
+        height: `${r.height.toFixed(1)}px`,
+        margin: '0',
+        padding: '0',
+        borderRadius: '22px',
+        pointerEvents: 'none',
+        overflow: 'hidden',
+        contain: 'layout style',
+        transition: 'none',
+        transform: 'none',
+        opacity: '1',
+        boxSizing: 'border-box'
+      });
+
+      const artNode = frontCard.querySelector('.wc-art');
+      if (artNode && typeof artNode.cloneNode === 'function') {
+        const artClone = artNode.cloneNode(true);
+        if (artClone.style) {
+          artClone.style.objectFit = 'cover';
+          artClone.style.width = '100%';
+          artClone.style.height = '100%';
+        }
+        proxy.appendChild(artClone);
+      }
+
+      const hLayer = document.createElement('div');
+      hLayer.setAttribute('data-proxy-horiz', '1');
+      Object.assign(hLayer.style, {
+        position: 'absolute',
+        inset: '0',
+        padding: '18px 20px 16px',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        pointerEvents: 'none',
+        zIndex: '1'
+      });
+      ['.wc-top-row', '.wc-mid-row', '.wc-bot-row'].forEach((sel) => {
+        const row = frontCard.querySelector(sel);
+        if (row && typeof row.cloneNode === 'function') {
+          hLayer.appendChild(row.cloneNode(true));
+        }
+      });
+
+      const vLayer = document.createElement('div');
+      vLayer.setAttribute('data-proxy-vert', '1');
+      Object.assign(vLayer.style, {
+        position: 'absolute',
+        inset: '0',
+        padding: '20px',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        pointerEvents: 'none',
+        zIndex: '1',
+        opacity: '0'
+      });
+      const iconClone = frontCard.querySelector('.wc-icon-badge')?.cloneNode(true);
+      const chipClone = frontCard.querySelector('.wc-chip')?.cloneNode(true);
+      const vTop = document.createElement('div');
+      vTop.className = 'cc-slate-vtop';
+      if (iconClone) vTop.appendChild(iconClone);
+      if (chipClone) vTop.appendChild(chipClone);
+
+      const vMid = document.createElement('div');
+      vMid.className = 'cc-slate-vmid';
+      const vType = document.createElement('div');
+      vType.className = 'cc-slate-vtype';
+      vType.textContent = frontCard.querySelector('.wc-sub')?.textContent || '';
+      const vName = document.createElement('div');
+      vName.className = 'cc-slate-vname';
+      vName.textContent = frontCard.querySelector('.wc-name')?.textContent || '';
+      vMid.append(vType, vName);
+
+      const vBot = document.createElement('div');
+      vBot.className = 'cc-slate-vbot';
+      const vBalLbl = document.createElement('div');
+      vBalLbl.className = 'wc-bal-label';
+      vBalLbl.textContent = 'Saldo Dompet';
+      const vBalVal = document.createElement('div');
+      vBalVal.className = 'cc-slate-vbal tabular-nums';
+      vBalVal.textContent = frontCard.querySelector('.wc-bal-val')?.textContent || '';
+      vBot.append(vBalLbl, vBalVal);
+
+      vLayer.append(vTop, vMid, vBot);
+      proxy.append(hLayer, vLayer);
+      document.body.appendChild(proxy);
+
+      frontCard.style.transition = 'none';
+      frontCard.style.opacity = '0';
+      pullProxy = proxy;
+      pullHorizLayer = hLayer;
+      pullVertLayer = vLayer;
+      return proxy;
+    };
+
+    const applyPullFrame = () => {
+      pullRafId = null;
+      if (!pullDownActive || !pullProxy || !pullBaseRect) return;
+      const rawP = Math.max(0, pullCurrentY / 135);
+      const p = rawP <= 1 ? rawP : Math.min(1.06, 1 + (rawP - 1) * 0.16);
+      const shapeP = Math.min(1, p);
+      const curW = pullBaseRect.width + (224 - pullBaseRect.width) * shapeP;
+      const curH = pullBaseRect.height + (344 - pullBaseRect.height) * p;
+      const curLeft = pullBaseRect.left + (pullBaseRect.width - curW) / 2;
+      const curTop = pullBaseRect.top + p * 34;
+      const curRadius = 22 + 2 * shapeP;
+
+      pullProxy.style.left = `${curLeft.toFixed(1)}px`;
+      pullProxy.style.top = `${curTop.toFixed(1)}px`;
+      pullProxy.style.width = `${curW.toFixed(1)}px`;
+      pullProxy.style.height = `${curH.toFixed(1)}px`;
+      pullProxy.style.borderRadius = `${curRadius.toFixed(1)}px`;
+
+      if (pullHorizLayer) {
+        pullHorizLayer.style.opacity = String(Math.max(0, 1 - shapeP * 2.2).toFixed(3));
+      }
+      if (pullVertLayer) {
+        pullVertLayer.style.opacity = String(Math.max(0, Math.min(1, (shapeP - 0.45) / 0.52)).toFixed(3));
+      }
+      const backOp = String(Math.max(0.18, 1 - shapeP * 0.72).toFixed(3));
+      if (depth1Card) depth1Card.style.opacity = backOp;
+      if (depth2Card) depth2Card.style.opacity = backOp;
+    };
 
     frontCard.addEventListener('pointerdown', (e) => {
       if (e.button && e.button !== 0) return;
@@ -4243,19 +4405,61 @@ function bindWalletCardEvents(root) {
     const depth1Card = root.querySelector('.urp-wallet-card[data-depth="1"]');
     const depth2Card = root.querySelector('.urp-wallet-card[data-depth="2"]');
     const resetBackCardsParallax = (animateBack = false) => {
+      if (pullProxy && pullBaseRect && animateBack && typeof pullProxy.animate === 'function') {
+        const proxyRef = pullProxy;
+        const hRef = pullHorizLayer;
+        const vRef = pullVertLayer;
+        const target = pullBaseRect;
+        pullProxy = null;
+        pullHorizLayer = null;
+        pullVertLayer = null;
+        pullBaseRect = null;
+        if (hRef && typeof hRef.animate === 'function') {
+          hRef.animate([{ opacity: hRef.style.opacity || '0' }, { opacity: 1 }], { duration: 200, easing: 'ease-out', fill: 'forwards' });
+        }
+        if (vRef && typeof vRef.animate === 'function') {
+          vRef.animate([{ opacity: vRef.style.opacity || '0' }, { opacity: 0 }], { duration: 140, easing: 'ease-out', fill: 'forwards' });
+        }
+        const backAnim = proxyRef.animate(
+          [
+            {
+              left: proxyRef.style.left,
+              top: proxyRef.style.top,
+              width: proxyRef.style.width,
+              height: proxyRef.style.height,
+              borderRadius: proxyRef.style.borderRadius || '23px'
+            },
+            {
+              left: `${target.left.toFixed(1)}px`,
+              top: `${target.top.toFixed(1)}px`,
+              width: `${target.width.toFixed(1)}px`,
+              height: `${target.height.toFixed(1)}px`,
+              borderRadius: '22px'
+            }
+          ],
+          { duration: 260, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+        );
+        let done = false;
+        const restore = () => {
+          if (done) return;
+          done = true;
+          frontCard.style.opacity = '';
+          proxyRef.remove();
+        };
+        backAnim.finished.then(restore, restore);
+        setTimeout(restore, 300);
+      } else {
+        cleanupPullProxy();
+        frontCard.style.opacity = '';
+      }
       for (const el of [frontCard, depth1Card, depth2Card]) {
         if (!el) continue;
         el.style.transition = animateBack ? 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease' : '';
         el.style.transform = '';
         el.style.transformOrigin = '';
         el.style.zIndex = '';
-        el.style.opacity = '';
+        if (el !== frontCard) el.style.opacity = '';
       }
-      for (const row of pullFgRows) {
-        row.style.transition = animateBack ? 'opacity 220ms ease' : '';
-        row.style.opacity = '';
-      }
-      pullFgRows = [];
     };
 
     frontCard.addEventListener('touchmove', (e) => {
@@ -4272,12 +4476,7 @@ function bindWalletCardEvents(root) {
         pullDownActive = true;
         moved = true;
         clearHold();
-        const r = frontCard.getBoundingClientRect();
-        pullBaseW = Math.max(180, r.width || 345);
-        pullBaseH = Math.max(120, r.height || 205);
-        pullFgRows = Array.from(frontCard.querySelectorAll('.wc-top-row, .wc-mid-row, .wc-bot-row'));
-        frontCard.style.transformOrigin = 'top center';
-        frontCard.style.zIndex = '50';
+        createPullMorphProxy();
         if (!pointerCaptured) {
           pointerCaptured = true;
           try { frontCard.setPointerCapture?.(e.pointerId); } catch {}
@@ -4290,24 +4489,9 @@ function bindWalletCardEvents(root) {
         pullLastY = e.clientY;
         pullLastTs = now;
         pullCurrentY = my;
-        const rawP = Math.max(0, my / 145);
-        const p = rawP <= 1 ? rawP : 1 + (rawP - 1) * 0.18;
-        const clampedP = Math.min(1.08, p);
-        const targetSx = 224 / pullBaseW;
-        const targetSy = 344 / pullBaseH;
-        const sx = 1 + (targetSx - 1) * Math.min(1, clampedP);
-        const sy = 1 + (targetSy - 1) * clampedP;
-        const ty = clampedP * 30;
-        frontCard.style.transition = 'none';
-        frontCard.style.transform = `translate3d(0, ${ty.toFixed(1)}px, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
-        const rowOp = String(Math.max(0, 1 - clampedP * 2.2).toFixed(3));
-        for (const row of pullFgRows) {
-          row.style.transition = 'none';
-          row.style.opacity = rowOp;
+        if (!pullRafId) {
+          pullRafId = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(applyPullFrame) : (applyPullFrame(), null);
         }
-        const backOp = String(Math.max(0.18, 1 - clampedP * 0.72).toFixed(3));
-        if (depth1Card) depth1Card.style.opacity = backOp;
-        if (depth2Card) depth2Card.style.opacity = backOp;
         return;
       }
       if (!moved && Math.hypot(mx, my) > 8) {
@@ -4470,9 +4654,19 @@ function bindWalletCardEvents(root) {
       pullDownActive = false;
       clearHold();
       if (wasPullDown) {
+        if (pullRafId && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(pullRafId);
+          pullRafId = null;
+        }
+        if (pullProxy) applyPullFrame();
         if (finalPullY > 64 || (finalVy > 0.45 && finalPullY > 28)) {
-          const pulledSnap = captureCardSnapshot(frontCard);
-          openCustomCardForFront(pulledSnap);
+          const handedProxy = pullProxy;
+          const handRect = handedProxy ? handedProxy.getBoundingClientRect() : frontCard.getBoundingClientRect();
+          pullProxy = null;
+          pullHorizLayer = null;
+          pullVertLayer = null;
+          pullBaseRect = null;
+          openCustomCardForFront({ rect: handRect, activeProxy: handedProxy });
         } else {
           resetBackCardsParallax(true);
         }

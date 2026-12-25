@@ -10353,12 +10353,12 @@ html[data-theme="cream"] .urp-welcome-google-btn {
   text-align: left;
   color: var(--wc-ink, #f4f4f5);
   cursor: pointer;
-  content-visibility: auto;
-  contain-intrinsic-size: 224px 344px;
   transition: opacity 180ms ease;
 }
 .cc-slate-vcard:not(.is-active) {
   opacity: 0.62;
+  content-visibility: auto;
+  contain-intrinsic-size: 224px 344px;
 }
 
 .wc-art-photo {

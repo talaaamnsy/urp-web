@@ -578,17 +578,17 @@ export function captureCardSnapshot(el) {
 }
 
 /**
- * 100% GPU-composited upright melt card morph (transform + opacity only, zero rotation).
- * Cross-dissolves horizontal surface straight into vertical card (or reverse) cleanly.
+ * 100% continuous upright card morph (zero squash distortion, zero landing flash).
+ * Supports seamless handoff from an interactive scrubbed pull-down proxy or direct hold.
  */
 export function morphCardBetweenRects({
   fromEl = null,
   fromRect = null,
   toEl = null,
   toRect = null,
+  activeProxy = null,
   reverse = false,
-  skipMeltGhost = false,
-  durationMs = 340,
+  durationMs = 320,
   onDone = null,
   win = globalThis
 } = {}) {
@@ -604,15 +604,13 @@ export function morphCardBetweenRects({
     toRect.width <= 0 ||
     toRect.height <= 0
   ) {
+    if (activeProxy?.remove) activeProxy.remove();
     if (toEl?.style) toEl.style.opacity = '';
     finishCallback?.();
     return;
   }
 
-  const dx = (fromRect.left + fromRect.width / 2) - (toRect.left + toRect.width / 2);
-  const dy = (fromRect.top + fromRect.height / 2) - (toRect.top + toRect.height / 2);
-
-  // Close/reverse flight: animate 1 lightweight clone shrinking straight onto home target
+  // Close/reverse flight: shrink lightweight clone straight back onto Home card
   if (reverse && fromEl && typeof fromEl.cloneNode === 'function') {
     let ghost = null;
     try {
@@ -651,6 +649,8 @@ export function morphCardBetweenRects({
     });
     doc.body.appendChild(ghost);
 
+    const dx = (fromRect.left + fromRect.width / 2) - (toRect.left + toRect.width / 2);
+    const dy = (fromRect.top + fromRect.height / 2) - (toRect.top + toRect.height / 2);
     const endS = Math.max(0.55, Math.min(1.15, Math.min(toRect.width / fromRect.width, toRect.height / fromRect.height)));
     let done = false;
     const cleanup = () => {
@@ -671,7 +671,77 @@ export function morphCardBetweenRects({
     return;
   }
 
-  // Open/forward flight: fixed-layer GPU clone of toEl so overflow-x:auto never clips the flight
+  // Interactive handoff: morph the live pulled proxy seamlessly to exact toRect (zero aspect jump, zero blink)
+  if (activeProxy && typeof activeProxy.animate === 'function') {
+    const startLeft = parseFloat(activeProxy.style.left) || fromRect.left;
+    const startTop = parseFloat(activeProxy.style.top) || fromRect.top;
+    const startWidth = parseFloat(activeProxy.style.width) || fromRect.width;
+    const startHeight = parseFloat(activeProxy.style.height) || fromRect.height;
+    const startRadius = activeProxy.style.borderRadius || '23px';
+
+    activeProxy.querySelectorAll?.('[data-proxy-horiz]').forEach((el) => {
+      const curOp = el.style.opacity || '0';
+      if (parseFloat(curOp) > 0.01 && typeof el.animate === 'function') {
+        el.animate([{ opacity: curOp }, { opacity: 0 }], {
+          duration: Math.round(durationMs * 0.45),
+          easing: 'ease-out',
+          fill: 'forwards'
+        });
+      } else if (el.style) {
+        el.style.opacity = '0';
+      }
+    });
+    activeProxy.querySelectorAll?.('[data-proxy-vert]').forEach((el) => {
+      const curOp = el.style.opacity || '0';
+      if (parseFloat(curOp) < 0.99 && typeof el.animate === 'function') {
+        el.animate([{ opacity: curOp }, { opacity: 1 }], {
+          delay: Math.round(durationMs * 0.15),
+          duration: Math.round(durationMs * 0.72),
+          easing: 'ease-out',
+          fill: 'forwards'
+        });
+      } else if (el.style) {
+        el.style.opacity = '1';
+      }
+    });
+
+    let done = false;
+    const cleanup = () => {
+      if (done) return;
+      done = true;
+      const removeNextFrame = () => activeProxy.remove();
+      if (typeof win?.requestAnimationFrame === 'function') {
+        win.requestAnimationFrame(removeNextFrame);
+      } else {
+        removeNextFrame();
+      }
+      finishCallback?.();
+    };
+    const anim = activeProxy.animate(
+      [
+        {
+          left: `${startLeft.toFixed(1)}px`,
+          top: `${startTop.toFixed(1)}px`,
+          width: `${startWidth.toFixed(1)}px`,
+          height: `${startHeight.toFixed(1)}px`,
+          borderRadius: startRadius
+        },
+        {
+          left: `${toRect.left.toFixed(1)}px`,
+          top: `${toRect.top.toFixed(1)}px`,
+          width: `${toRect.width.toFixed(1)}px`,
+          height: `${toRect.height.toFixed(1)}px`,
+          borderRadius: '24px'
+        }
+      ],
+      { duration: durationMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+    );
+    anim.finished.then(cleanup, cleanup);
+    setTimeout(cleanup, durationMs + 50);
+    return;
+  }
+
+  // Fallback hold-open flight: fixed-layer box morph from fromEl/toEl without non-uniform scale distortion
   if (!toEl || typeof toEl.cloneNode !== 'function') {
     finishCallback?.();
     return;
@@ -684,7 +754,6 @@ export function morphCardBetweenRects({
     ghost = null;
   }
   if (!ghost || typeof ghost.animate !== 'function') {
-    if (toEl?.style) toEl.style.opacity = '';
     finishCallback?.();
     return;
   }
@@ -693,43 +762,35 @@ export function morphCardBetweenRects({
   Object.assign(ghost.style, {
     position: 'fixed',
     zIndex: '9999',
-    left: `${toRect.left.toFixed(1)}px`,
-    top: `${toRect.top.toFixed(1)}px`,
-    width: `${toRect.width.toFixed(1)}px`,
-    height: `${toRect.height.toFixed(1)}px`,
+    left: `${fromRect.left.toFixed(1)}px`,
+    top: `${fromRect.top.toFixed(1)}px`,
+    width: `${fromRect.width.toFixed(1)}px`,
+    height: `${fromRect.height.toFixed(1)}px`,
     margin: '0',
+    padding: '20px',
     pointerEvents: 'none',
-    transformOrigin: 'center center',
     visibility: 'visible',
     opacity: '1',
     transition: 'none',
-    willChange: 'transform, opacity'
+    borderRadius: '22px',
+    willChange: 'left, top, width, height, border-radius'
   });
-
   ghost.querySelectorAll?.('.cc-slate-vtop, .cc-slate-vmid, .cc-slate-vbot').forEach((el) => {
     if (typeof el.animate === 'function') {
-      el.animate(
-        [{ opacity: 0 }, { opacity: 1 }],
-        {
-          delay: Math.round(durationMs * 0.22),
-          duration: Math.round(durationMs * 0.68),
-          easing: 'ease-out',
-          fill: 'both'
-        }
-      );
+      el.animate([{ opacity: 0 }, { opacity: 1 }], {
+        delay: Math.round(durationMs * 0.25),
+        duration: Math.round(durationMs * 0.65),
+        easing: 'ease-out',
+        fill: 'both'
+      });
     }
   });
-
-  toEl.style.opacity = '0';
   doc.body.appendChild(ghost);
 
-  const startSx = Math.max(0.55, Math.min(1.4, fromRect.width / toRect.width));
-  const startSy = Math.max(0.55, Math.min(1.4, fromRect.height / toRect.height));
   let done = false;
   const cleanup = () => {
     if (done) return;
     done = true;
-    toEl.style.opacity = '';
     const removeNextFrame = () => ghost.remove();
     if (typeof win?.requestAnimationFrame === 'function') {
       win.requestAnimationFrame(removeNextFrame);
@@ -738,22 +799,27 @@ export function morphCardBetweenRects({
     }
     finishCallback?.();
   };
-
   const anim = ghost.animate(
     [
       {
-        transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${startSx.toFixed(4)}, ${startSy.toFixed(4)})`,
-        opacity: skipMeltGhost ? 0.94 : 0.35
+        left: `${fromRect.left.toFixed(1)}px`,
+        top: `${fromRect.top.toFixed(1)}px`,
+        width: `${fromRect.width.toFixed(1)}px`,
+        height: `${fromRect.height.toFixed(1)}px`,
+        borderRadius: '22px'
       },
       {
-        transform: 'translate3d(0, 0, 0) scale(1, 1)',
-        opacity: 1
+        left: `${toRect.left.toFixed(1)}px`,
+        top: `${toRect.top.toFixed(1)}px`,
+        width: `${toRect.width.toFixed(1)}px`,
+        height: `${toRect.height.toFixed(1)}px`,
+        borderRadius: '24px'
       }
     ],
     { duration: durationMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
   );
   anim.finished.then(cleanup, cleanup);
-  setTimeout(cleanup, durationMs + 40);
+  setTimeout(cleanup, durationMs + 50);
 }
 
 /**

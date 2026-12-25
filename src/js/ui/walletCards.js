@@ -1084,7 +1084,7 @@ export function renderSlateSkinCardsHtml(domain, editingAcc, accDraft, currency,
     const dApp = resolveCardAppearance(domain, editingAcc, { ...accDraft, ...patch });
     const isAct = item.key === activeKey;
     const artMarkup = item.kind === 'art'
-      ? `<img class="wc-art wc-art-photo" src="${escapeHtml(item.src)}" loading="lazy" decoding="async" alt="" aria-hidden="true">`
+      ? ''
       : renderCardStyleArtwork(dApp.styleId, { uid: `sl_${item.id}`, patternId: dApp.patternId, glowColor: dApp.glowColor, glowPosId: dApp.glowPosId });
 
     return `
