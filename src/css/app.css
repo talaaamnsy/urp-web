@@ -10440,12 +10440,58 @@ html[data-theme="cream"] .urp-welcome-google-btn {
   will-change: opacity;
 }
 
-.urp-pull-morph-proxy {
+.urp-morph-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
   contain: layout style paint;
-  will-change: left, top, width, height, border-radius, transform, opacity;
+  will-change: opacity;
+}
+
+.urp-pull-morph-proxy,
+.urp-morph-surface {
+  contain: layout style paint;
+  will-change: transform, opacity;
   transform: translate3d(0, 0, 0);
+  transform-origin: center center;
   box-shadow: 0 16px 32px rgba(0, 0, 0, 0.54), 0 2px 8px rgba(0, 0, 0, 0.36);
 }
+
+.urp-morph-layer {
+  position: fixed;
+  margin: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-sizing: border-box;
+  transform-origin: center center;
+  will-change: transform, opacity;
+  contain: layout style paint;
+  color: var(--wc-ink, #fff6fa);
+}
+
+.urp-morph-layer.is-light-surface .wc-name,
+.urp-morph-layer.is-light-surface .wc-sub,
+.urp-morph-layer.is-light-surface .wc-bal-label,
+.urp-morph-layer.is-light-surface .wc-bal-val,
+.urp-morph-layer.is-light-surface .cc-slate-vtype,
+.urp-morph-layer.is-light-surface .cc-slate-vname,
+.urp-morph-layer.is-light-surface .cc-slate-vbal {
+  color: var(--wc-ink, #111827);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+.urp-morph-layer.is-light-surface .wc-icon-badge {
+  background: rgba(15, 23, 42, 0.09);
+  border-color: rgba(15, 23, 42, 0.14);
+  color: #111827;
+}
+
+.urp-morph-layer .cc-slate-vtype,
+.urp-morph-layer .cc-slate-vname,
+.urp-morph-layer .cc-slate-vbal,
 .urp-pull-morph-proxy .cc-slate-vtype,
 .urp-pull-morph-proxy .cc-slate-vname,
 .urp-pull-morph-proxy .cc-slate-vbal {

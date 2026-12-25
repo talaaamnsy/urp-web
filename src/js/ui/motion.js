@@ -578,8 +578,426 @@ export function captureCardSnapshot(el) {
 }
 
 /**
- * 100% continuous upright card morph (zero squash distortion, zero landing flash).
- * Supports seamless handoff from an interactive scrubbed pull-down proxy or direct hold.
+ * Cancel and remove all floating card morph stages/scrims safely (anti-orphan guard).
+ */
+export function removeAllCardMorphOverlays(doc = typeof document !== 'undefined' ? document : null) {
+  if (!doc?.body) return;
+  doc.body.querySelectorAll('.urp-morph-stage, .urp-pull-morph-proxy, .urp-pull-scrim').forEach((node) => {
+    try {
+      if (typeof node.getAnimations === 'function') {
+        node.getAnimations({ subtree: true }).forEach((a) => {
+          try { a.cancel(); } catch {}
+        });
+      }
+    } catch {}
+    node.remove();
+  });
+}
+
+function buildMorphCardSurface(sourceEl, baseRect, radiusPx, doc) {
+  const styleTokens = Array.from(sourceEl?.classList || []).filter(
+    (c) => c.startsWith('wc-style-') || c === 'has-custom-surface' || c === 'is-light-surface'
+  );
+  const surface = doc.createElement('div');
+  surface.className = ['urp-wallet-card', ...styleTokens, 'urp-pull-morph-proxy', 'urp-morph-surface'].join(' ');
+  const surfStyle = sourceEl?.getAttribute?.('style') || '';
+  if (surfStyle) surface.setAttribute('style', surfStyle);
+  Object.assign(surface.style, {
+    position: 'fixed',
+    zIndex: '1',
+    left: `${baseRect.left.toFixed(1)}px`,
+    top: `${baseRect.top.toFixed(1)}px`,
+    width: `${baseRect.width.toFixed(1)}px`,
+    height: `${baseRect.height.toFixed(1)}px`,
+    margin: '0',
+    padding: '0',
+    borderRadius: `${radiusPx}px`,
+    pointerEvents: 'none',
+    overflow: 'hidden',
+    transition: 'none',
+    transformOrigin: 'center center',
+    transform: 'translate3d(0, 0, 0) scale3d(1, 1, 1)',
+    opacity: '1',
+    boxSizing: 'border-box'
+  });
+
+  const artNode = sourceEl?.querySelector?.('.wc-art');
+  if (artNode && typeof artNode.cloneNode === 'function') {
+    const artClone = artNode.cloneNode(true);
+    if (artClone.style) {
+      artClone.style.objectFit = artClone.classList?.contains('wc-art-photo') ? 'cover' : 'fill';
+      artClone.style.width = '100%';
+      artClone.style.height = '100%';
+    }
+    surface.appendChild(artClone);
+  }
+  return surface;
+}
+
+/**
+ * Pure-GPU compositor morph stage (transform + opacity ONLY, zero layout/paint per frame).
+ * Surface scales cleanly via GPU scale3d while horizontal & vertical typography layers
+ * glide independently with uniform scale so text/icons never squash or reflow.
+ */
+export function createGpuCardMorphStage({
+  fromEl = null,
+  horizEl = null,
+  horizRect = null,
+  vertEl = null,
+  vertRect = null,
+  initialKind = 'horiz',
+  doc = typeof document !== 'undefined' ? document : null
+} = {}) {
+  if (!doc?.body) return null;
+  const hRect = horizRect && horizRect.width > 0 && horizRect.height > 0
+    ? { left: horizRect.left, top: horizRect.top, width: horizRect.width, height: horizRect.height }
+    : { left: 22, top: 120, width: 346, height: 200 };
+  const vRect = vertRect && vertRect.width > 0 && vertRect.height > 0
+    ? { left: vertRect.left, top: vertRect.top, width: vertRect.width, height: vertRect.height }
+    : {
+        left: hRect.left + (hRect.width - 224) / 2,
+        top: hRect.top + (hRect.height - 344) / 2,
+        width: 224,
+        height: 344
+      };
+
+  const baseRect = initialKind === 'vert' ? vRect : hRect;
+  const baseCx = baseRect.left + baseRect.width / 2;
+  const baseCy = baseRect.top + baseRect.height / 2;
+  const radiusPx = initialKind === 'vert' ? 24 : 22;
+
+  const stage = doc.createElement('div');
+  stage.className = 'urp-morph-stage';
+  const surfaceSource = fromEl || (initialKind === 'vert' ? vertEl : horizEl);
+  const surface = buildMorphCardSurface(surfaceSource, baseRect, radiusPx, doc);
+
+  const isLight = Boolean(surfaceSource?.classList?.contains('is-light-surface'));
+  const inkStyle = surfaceSource?.getAttribute?.('style') || '';
+
+  const hLayer = doc.createElement('div');
+  hLayer.className = `urp-morph-layer${isLight ? ' is-light-surface' : ''}`;
+  hLayer.setAttribute('data-proxy-horiz', '1');
+  if (inkStyle) hLayer.setAttribute('style', inkStyle);
+  const hLeft = baseCx - hRect.width / 2;
+  const hTop = baseCy - hRect.height / 2;
+  Object.assign(hLayer.style, {
+    position: 'fixed',
+    zIndex: '2',
+    left: `${hLeft.toFixed(1)}px`,
+    top: `${hTop.toFixed(1)}px`,
+    width: `${hRect.width.toFixed(1)}px`,
+    height: `${hRect.height.toFixed(1)}px`,
+    padding: '18px 20px 16px',
+    background: 'none',
+    border: 'none',
+    boxShadow: 'none',
+    transformOrigin: 'center center',
+    transform: 'translate3d(0, 0, 0) scale3d(1, 1, 1)',
+    opacity: initialKind === 'horiz' ? '1' : '0'
+  });
+  if (horizEl?.querySelector) {
+    ['.wc-top-row', '.wc-mid-row', '.wc-bot-row'].forEach((sel) => {
+      const row = horizEl.querySelector(sel);
+      if (row && typeof row.cloneNode === 'function') hLayer.appendChild(row.cloneNode(true));
+    });
+    const vNameTxt = vertEl?.querySelector?.('.cc-slate-vname')?.textContent;
+    const hNameEl = hLayer.querySelector('.wc-name');
+    if (vNameTxt && hNameEl) hNameEl.textContent = vNameTxt;
+  }
+
+  const vLayer = doc.createElement('div');
+  vLayer.className = `urp-morph-layer${isLight ? ' is-light-surface' : ''}`;
+  vLayer.setAttribute('data-proxy-vert', '1');
+  if (inkStyle) vLayer.setAttribute('style', inkStyle);
+  const vLeft = baseCx - vRect.width / 2;
+  const vTop = baseCy - vRect.height / 2;
+  Object.assign(vLayer.style, {
+    position: 'fixed',
+    zIndex: '2',
+    left: `${vLeft.toFixed(1)}px`,
+    top: `${vTop.toFixed(1)}px`,
+    width: `${vRect.width.toFixed(1)}px`,
+    height: `${vRect.height.toFixed(1)}px`,
+    padding: '20px',
+    background: 'none',
+    border: 'none',
+    boxShadow: 'none',
+    transformOrigin: 'center center',
+    transform: 'translate3d(0, 0, 0) scale3d(1, 1, 1)',
+    opacity: initialKind === 'vert' ? '1' : '0'
+  });
+  if (vertEl?.querySelector && vertEl.querySelector('.cc-slate-vtop')) {
+    ['.cc-slate-vtop', '.cc-slate-vmid', '.cc-slate-vbot'].forEach((sel) => {
+      const row = vertEl.querySelector(sel);
+      if (row && typeof row.cloneNode === 'function') vLayer.appendChild(row.cloneNode(true));
+    });
+  } else if (horizEl?.querySelector) {
+    const iconClone = horizEl.querySelector('.wc-icon-badge')?.cloneNode(true);
+    const chipClone = horizEl.querySelector('.wc-chip')?.cloneNode(true);
+    const vTopRow = doc.createElement('div');
+    vTopRow.className = 'cc-slate-vtop';
+    if (iconClone) vTopRow.appendChild(iconClone);
+    if (chipClone) vTopRow.appendChild(chipClone);
+
+    const vMidRow = doc.createElement('div');
+    vMidRow.className = 'cc-slate-vmid';
+    const vType = doc.createElement('div');
+    vType.className = 'cc-slate-vtype';
+    vType.textContent = horizEl.querySelector('.wc-sub')?.textContent || '';
+    const vName = doc.createElement('div');
+    vName.className = 'cc-slate-vname';
+    vName.textContent = horizEl.querySelector('.wc-name')?.textContent || '';
+    vMidRow.append(vType, vName);
+
+    const vBotRow = doc.createElement('div');
+    vBotRow.className = 'cc-slate-vbot';
+    const vBalLbl = doc.createElement('div');
+    vBalLbl.className = 'wc-bal-label';
+    vBalLbl.textContent = 'Saldo Dompet';
+    const vBalVal = doc.createElement('div');
+    vBalVal.className = 'cc-slate-vbal tabular-nums';
+    vBalVal.textContent = horizEl.querySelector('.wc-bal-val')?.textContent || '';
+    vBotRow.append(vBalLbl, vBalVal);
+
+    vLayer.append(vTopRow, vMidRow, vBotRow);
+  }
+
+  stage.append(surface, hLayer, vLayer);
+  stage._morph = {
+    surface,
+    hLayer,
+    vLayer,
+    surfaceBase: { cx: baseCx, cy: baseCy, width: baseRect.width, height: baseRect.height },
+    horizBase: { cx: baseCx, cy: baseCy, width: hRect.width, height: hRect.height },
+    vertBase: { cx: baseCx, cy: baseCy, width: vRect.width, height: vRect.height },
+    current: {
+      cx: baseCx,
+      cy: baseCy,
+      width: baseRect.width,
+      height: baseRect.height,
+      hOp: initialKind === 'horiz' ? 1 : 0,
+      vOp: initialKind === 'vert' ? 1 : 0,
+      hScale: initialKind === 'horiz' ? 1 : Math.min(1, baseRect.width / hRect.width),
+      vScale: initialKind === 'vert' ? 1 : Math.min(1, baseRect.height / vRect.height)
+    }
+  };
+  doc.body.appendChild(stage);
+  return stage;
+}
+
+/**
+ * 1:1 scrubbed pure-GPU update (writes ONLY transform & opacity -> 0 layout, 0 paint).
+ */
+export function updateGpuCardMorphStage(stage, { cx, cy, width, height, hOp, vOp }) {
+  const m = stage?._morph;
+  if (!m) return;
+  const dx = cx - m.surfaceBase.cx;
+  const dy = cy - m.surfaceBase.cy;
+  const sx = Math.max(0.2, width / m.surfaceBase.width);
+  const sy = Math.max(0.2, height / m.surfaceBase.height);
+  m.surface.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale3d(${sx.toFixed(4)}, ${sy.toFixed(4)}, 1)`;
+
+  const hDx = cx - m.horizBase.cx;
+  const hDy = cy - m.horizBase.cy;
+  const hScale = Math.max(0.74, Math.min(1, width / m.horizBase.width));
+  m.hLayer.style.transform = `translate3d(${hDx.toFixed(1)}px, ${hDy.toFixed(1)}px, 0) scale3d(${hScale.toFixed(4)}, ${hScale.toFixed(4)}, 1)`;
+  m.hLayer.style.opacity = hOp.toFixed(3);
+
+  const vDx = cx - m.vertBase.cx;
+  const vDy = cy - m.vertBase.cy;
+  const vScale = Math.max(0.74, Math.min(1, height / m.vertBase.height));
+  m.vLayer.style.transform = `translate3d(${vDx.toFixed(1)}px, ${vDy.toFixed(1)}px, 0) scale3d(${vScale.toFixed(4)}, ${vScale.toFixed(4)}, 1)`;
+  m.vLayer.style.opacity = vOp.toFixed(3);
+
+  m.current = { cx, cy, width, height, hOp, vOp, hScale, vScale };
+}
+
+/**
+ * Hardware-accelerated WAAPI flight to exact target rect (100% transform + opacity, lands at scale3d(1,1,1)).
+ */
+export function flyGpuCardMorphStage(stage, {
+  toRect = null,
+  toEl = null,
+  targetKind = 'vert',
+  durationMs = 420,
+  callOnDoneBeforeFade = false,
+  onDone = null
+} = {}) {
+  const finishCallback = typeof onDone === 'function' ? onDone : null;
+  const m = stage?._morph;
+  if (!m || !toRect || toRect.width <= 0 || toRect.height <= 0 || typeof m.surface.animate !== 'function') {
+    if (stage?.remove) stage.remove();
+    if (toEl?.style) {
+      toEl.style.transition = '';
+      toEl.style.opacity = '';
+    }
+    finishCallback?.();
+    return;
+  }
+
+  const cur = m.current;
+  const toCx = toRect.left + toRect.width / 2;
+  const toCy = toRect.top + toRect.height / 2;
+  const endRadius = targetKind === 'vert' ? '24px' : '22px';
+
+  // Rebase surface ONCE to exact target dimensions so landing is pixel-exact scale3d(1,1,1)
+  Object.assign(m.surface.style, {
+    left: `${toRect.left.toFixed(1)}px`,
+    top: `${toRect.top.toFixed(1)}px`,
+    width: `${toRect.width.toFixed(1)}px`,
+    height: `${toRect.height.toFixed(1)}px`,
+    borderRadius: endRadius,
+    transform: ''
+  });
+  const startDx = cur.cx - toCx;
+  const startDy = cur.cy - toCy;
+  const startSx = Math.max(0.2, cur.width / toRect.width);
+  const startSy = Math.max(0.2, cur.height / toRect.height);
+
+  // Rebase hLayer & vLayer ONCE to center on target (zero layout during animation)
+  const hEndW = targetKind === 'horiz' ? toRect.width : m.horizBase.width;
+  const hEndH = targetKind === 'horiz' ? toRect.height : m.horizBase.height;
+  Object.assign(m.hLayer.style, {
+    left: `${(toCx - hEndW / 2).toFixed(1)}px`,
+    top: `${(toCy - hEndH / 2).toFixed(1)}px`,
+    width: `${hEndW.toFixed(1)}px`,
+    height: `${hEndH.toFixed(1)}px`,
+    transform: ''
+  });
+  const vEndW = targetKind === 'vert' ? toRect.width : m.vertBase.width;
+  const vEndH = targetKind === 'vert' ? toRect.height : m.vertBase.height;
+  Object.assign(m.vLayer.style, {
+    left: `${(toCx - vEndW / 2).toFixed(1)}px`,
+    top: `${(toCy - vEndH / 2).toFixed(1)}px`,
+    width: `${vEndW.toFixed(1)}px`,
+    height: `${vEndH.toFixed(1)}px`,
+    transform: ''
+  });
+
+  const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
+  const surfAnim = m.surface.animate(
+    [
+      { transform: `translate3d(${startDx.toFixed(1)}px, ${startDy.toFixed(1)}px, 0) scale3d(${startSx.toFixed(4)}, ${startSy.toFixed(4)}, 1)` },
+      { transform: 'translate3d(0, 0, 0) scale3d(1, 1, 1)' }
+    ],
+    { duration: durationMs, easing: ease, fill: 'forwards' }
+  );
+
+  const toHoriz = targetKind === 'horiz';
+  const hEndScale = toHoriz ? 1 : 0.84;
+  const vEndScale = toHoriz ? 0.84 : 1;
+
+  if (typeof m.hLayer.animate === 'function') {
+    m.hLayer.animate(
+      [
+        { transform: `translate3d(${startDx.toFixed(1)}px, ${startDy.toFixed(1)}px, 0) scale3d(${cur.hScale.toFixed(4)}, ${cur.hScale.toFixed(4)}, 1)` },
+        { transform: `translate3d(0, 0, 0) scale3d(${hEndScale}, ${hEndScale}, 1)` }
+      ],
+      { duration: durationMs, easing: ease, fill: 'forwards' }
+    );
+    if (toHoriz) {
+      if (cur.hOp < 0.99) {
+        m.hLayer.animate([{ opacity: cur.hOp }, { opacity: 1 }], {
+          delay: cur.hOp < 0.05 ? Math.round(durationMs * 0.14) : 0,
+          duration: Math.round(durationMs * 0.62),
+          easing: ease,
+          fill: 'forwards'
+        });
+      } else {
+        m.hLayer.style.opacity = '1';
+      }
+    } else if (cur.hOp > 0.01) {
+      m.hLayer.animate([{ opacity: cur.hOp }, { opacity: 0 }], {
+        duration: Math.round(durationMs * 0.38),
+        easing: ease,
+        fill: 'forwards'
+      });
+    } else {
+      m.hLayer.style.opacity = '0';
+    }
+  }
+
+  if (typeof m.vLayer.animate === 'function') {
+    m.vLayer.animate(
+      [
+        { transform: `translate3d(${startDx.toFixed(1)}px, ${startDy.toFixed(1)}px, 0) scale3d(${cur.vScale.toFixed(4)}, ${cur.vScale.toFixed(4)}, 1)` },
+        { transform: `translate3d(0, 0, 0) scale3d(${vEndScale}, ${vEndScale}, 1)` }
+      ],
+      { duration: durationMs, easing: ease, fill: 'forwards' }
+    );
+    if (!toHoriz) {
+      if (cur.vOp < 0.99) {
+        m.vLayer.animate([{ opacity: cur.vOp }, { opacity: 1 }], {
+          delay: cur.vOp < 0.05 ? Math.round(durationMs * 0.14) : 0,
+          duration: Math.round(durationMs * 0.62),
+          easing: ease,
+          fill: 'forwards'
+        });
+      } else {
+        m.vLayer.style.opacity = '1';
+      }
+    } else if (cur.vOp > 0.01) {
+      m.vLayer.animate([{ opacity: cur.vOp }, { opacity: 0 }], {
+        duration: Math.round(durationMs * 0.38),
+        easing: ease,
+        fill: 'forwards'
+      });
+    } else {
+      m.vLayer.style.opacity = '0';
+    }
+  }
+
+  let finished = false;
+  const settle = () => {
+    if (finished) return;
+    finished = true;
+    if (toEl?.isConnected && toEl?.style) {
+      toEl.style.transition = 'none';
+      toEl.style.opacity = '1';
+    }
+    const clearTarget = () => {
+      if (toEl?.isConnected && toEl?.style) {
+        toEl.style.transition = '';
+        toEl.style.opacity = '';
+      }
+    };
+    if (callOnDoneBeforeFade) {
+      clearTarget();
+      finishCallback?.();
+    }
+    if (typeof stage.animate === 'function') {
+      let faded = false;
+      const doneFade = () => {
+        if (faded) return;
+        faded = true;
+        stage.remove();
+        if (!callOnDoneBeforeFade) {
+          clearTarget();
+          finishCallback?.();
+        }
+      };
+      const fadeAnim = stage.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 50,
+        easing: 'ease-out',
+        fill: 'forwards'
+      });
+      fadeAnim.finished.then(doneFade, doneFade);
+      setTimeout(doneFade, 70);
+    } else {
+      stage.remove();
+      if (!callOnDoneBeforeFade) {
+        clearTarget();
+        finishCallback?.();
+      }
+    }
+  };
+  surfAnim.finished.then(settle, settle);
+  setTimeout(settle, durationMs + 80);
+}
+
+/**
+ * 100% GPU-composited card morph (transform + opacity only, zero layout/paint jank).
+ * Supports seamless handoff from an interactive scrubbed drag stage or direct hold/tap.
  */
 export function morphCardBetweenRects({
   fromEl = null,
@@ -588,7 +1006,7 @@ export function morphCardBetweenRects({
   toRect = null,
   activeProxy = null,
   reverse = false,
-  durationMs = 320,
+  durationMs = 420,
   onDone = null,
   win = globalThis
 } = {}) {
@@ -605,334 +1023,44 @@ export function morphCardBetweenRects({
     toRect.height <= 0
   ) {
     if (activeProxy?.remove) activeProxy.remove();
-    if (toEl?.style) toEl.style.opacity = '';
+    if (toEl?.style) {
+      toEl.style.transition = '';
+      toEl.style.opacity = '';
+    }
     finishCallback?.();
     return;
   }
 
-  const revealTargetAndDissolve = (el, onFinish, { callOnFinishBeforeFade = false } = {}) => {
-    if (toEl?.style) {
-      toEl.style.transition = 'none';
-      toEl.style.opacity = '1';
-    }
-    const clearTargetStyle = () => {
-      if (toEl?.isConnected && toEl?.style) {
-        toEl.style.transition = '';
-        toEl.style.opacity = '';
-      }
-    };
-    const beginFade = () => {
-      if (callOnFinishBeforeFade) {
-        clearTargetStyle();
-        onFinish?.();
-      }
-      if (typeof el.animate === 'function') {
-        let faded = false;
-        const doneFade = () => {
-          if (faded) return;
-          faded = true;
-          el.remove();
-          if (!callOnFinishBeforeFade) {
-            clearTargetStyle();
-            onFinish?.();
-          }
-        };
-        const fadeAnim = el.animate([{ opacity: 1 }, { opacity: 0 }], {
-          duration: 55,
-          easing: 'ease-out',
-          fill: 'forwards'
-        });
-        fadeAnim.finished.then(doneFade, doneFade);
-        setTimeout(doneFade, 75);
-      } else {
-        el.remove();
-        if (!callOnFinishBeforeFade) {
-          clearTargetStyle();
-          onFinish?.();
-        }
-      }
-    };
-    beginFade();
-  };
+  const targetKind = reverse ? 'horiz' : (toRect.height > toRect.width ? 'vert' : 'horiz');
 
-  // Close/reverse flight: continuously morph portrait Slate card back into horizontal Home card
-  if (reverse) {
-    let revProxy = activeProxy || null;
-    if (!revProxy && fromEl && typeof doc.createElement === 'function') {
-      const styleTokens = Array.from(fromEl.classList || []).filter(
-        (c) => c.startsWith('wc-style-') || c === 'has-custom-surface' || c === 'is-light-surface'
-      );
-      revProxy = doc.createElement('div');
-      revProxy.className = ['urp-wallet-card', ...styleTokens, 'urp-pull-morph-proxy'].join(' ');
-      const surfaceStyle = fromEl.getAttribute('style') || toEl?.getAttribute?.('style') || '';
-      if (surfaceStyle) revProxy.setAttribute('style', surfaceStyle);
-      Object.assign(revProxy.style, {
-        position: 'fixed',
-        zIndex: '9999',
-        left: `${fromRect.left.toFixed(1)}px`,
-        top: `${fromRect.top.toFixed(1)}px`,
-        width: `${fromRect.width.toFixed(1)}px`,
-        height: `${fromRect.height.toFixed(1)}px`,
-        margin: '0',
-        padding: '0',
-        borderRadius: '24px',
-        pointerEvents: 'none',
-        overflow: 'hidden',
-        transition: 'none',
-        transform: 'translate3d(0, 0, 0)',
-        opacity: '1',
-        boxSizing: 'border-box'
-      });
-
-      const artNode = fromEl.querySelector?.('.wc-art') || toEl?.querySelector?.('.wc-art');
-      if (artNode && typeof artNode.cloneNode === 'function') {
-        const artClone = artNode.cloneNode(true);
-        if (artClone.style) {
-          artClone.style.objectFit = artClone.classList?.contains('wc-art-photo') ? 'cover' : 'fill';
-          artClone.style.width = '100%';
-          artClone.style.height = '100%';
-        }
-        revProxy.appendChild(artClone);
-      }
-
-      const hW = Math.max(220, toRect.width || 346);
-      const hH = Math.max(150, toRect.height || 200);
-      const vW = Math.max(180, fromRect.width || 224);
-      const vH = Math.max(260, fromRect.height || 344);
-
-      const hLayer = doc.createElement('div');
-      hLayer.setAttribute('data-proxy-horiz', '1');
-      Object.assign(hLayer.style, {
-        position: 'absolute',
-        left: '50%',
-        top: '50%',
-        width: `${hW.toFixed(1)}px`,
-        height: `${hH.toFixed(1)}px`,
-        transform: 'translate3d(-50%, -50%, 0)',
-        padding: '18px 20px 16px',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        boxSizing: 'border-box',
-        pointerEvents: 'none',
-        zIndex: '1',
-        opacity: '0'
-      });
-      if (toEl?.querySelector) {
-        ['.wc-top-row', '.wc-mid-row', '.wc-bot-row'].forEach((sel) => {
-          const row = toEl.querySelector(sel);
-          if (row && typeof row.cloneNode === 'function') {
-            hLayer.appendChild(row.cloneNode(true));
-          }
-        });
-        const vNameTxt = fromEl.querySelector?.('.cc-slate-vname')?.textContent;
-        const hNameEl = hLayer.querySelector('.wc-name');
-        if (vNameTxt && hNameEl) hNameEl.textContent = vNameTxt;
-      }
-
-      const vLayer = doc.createElement('div');
-      vLayer.setAttribute('data-proxy-vert', '1');
-      Object.assign(vLayer.style, {
-        position: 'absolute',
-        left: '50%',
-        top: '50%',
-        width: `${vW.toFixed(1)}px`,
-        height: `${vH.toFixed(1)}px`,
-        transform: 'translate3d(-50%, -50%, 0)',
-        padding: '20px',
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        boxSizing: 'border-box',
-        pointerEvents: 'none',
-        zIndex: '1',
-        opacity: '1'
-      });
-      ['.cc-slate-vtop', '.cc-slate-vmid', '.cc-slate-vbot'].forEach((sel) => {
-        const row = fromEl.querySelector?.(sel);
-        if (row && typeof row.cloneNode === 'function') {
-          vLayer.appendChild(row.cloneNode(true));
-        }
-      });
-
-      revProxy.append(hLayer, vLayer);
-      doc.body.appendChild(revProxy);
-    }
-
-    if (!revProxy || typeof revProxy.animate !== 'function') {
-      if (revProxy?.remove) revProxy.remove();
-      if (toEl?.style) {
-        toEl.style.transition = '';
-        toEl.style.opacity = '';
-      }
-      finishCallback?.();
-      return;
-    }
-
+  // If caller handed in an active GPU morph stage, fly directly from live presentation box
+  if (activeProxy?._morph) {
     if (toEl?.style) {
       toEl.style.transition = 'none';
       toEl.style.opacity = '0';
     }
-
-    const startLeft = parseFloat(revProxy.style.left) || fromRect.left;
-    const startTop = parseFloat(revProxy.style.top) || fromRect.top;
-    const startWidth = parseFloat(revProxy.style.width) || fromRect.width;
-    const startHeight = parseFloat(revProxy.style.height) || fromRect.height;
-    const startRadius = revProxy.style.borderRadius || '24px';
-
-    revProxy.querySelectorAll?.('[data-proxy-vert]').forEach((el) => {
-      const curOp = el.style.opacity || '1';
-      if (parseFloat(curOp) > 0.01 && typeof el.animate === 'function') {
-        el.animate([{ opacity: curOp }, { opacity: 0 }], {
-          duration: Math.round(durationMs * 0.44),
-          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-          fill: 'forwards'
-        });
-      } else if (el.style) {
-        el.style.opacity = '0';
-      }
+    flyGpuCardMorphStage(activeProxy, {
+      toRect,
+      toEl,
+      targetKind,
+      durationMs,
+      callOnDoneBeforeFade: reverse,
+      onDone: finishCallback
     });
-    revProxy.querySelectorAll?.('[data-proxy-horiz]').forEach((el) => {
-      const curOp = el.style.opacity || '0';
-      const curOpNum = parseFloat(curOp);
-      if (curOpNum < 0.99 && typeof el.animate === 'function') {
-        const hDelay = curOpNum < 0.05 ? Math.round(durationMs * 0.16) : 0;
-        el.animate([{ opacity: curOp }, { opacity: 1 }], {
-          delay: hDelay,
-          duration: Math.round(durationMs * 0.62),
-          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-          fill: 'forwards'
-        });
-      } else if (el.style) {
-        el.style.opacity = '1';
-      }
-    });
-
-    let done = false;
-    const cleanup = () => {
-      if (done) return;
-      done = true;
-      revealTargetAndDissolve(revProxy, finishCallback, { callOnFinishBeforeFade: true });
-    };
-    revProxy.style.willChange = 'left, top, width, height, border-radius, opacity';
-    const anim = revProxy.animate(
-      [
-        {
-          left: `${startLeft.toFixed(1)}px`,
-          top: `${startTop.toFixed(1)}px`,
-          width: `${startWidth.toFixed(1)}px`,
-          height: `${startHeight.toFixed(1)}px`,
-          borderRadius: startRadius
-        },
-        {
-          left: `${toRect.left.toFixed(1)}px`,
-          top: `${toRect.top.toFixed(1)}px`,
-          width: `${toRect.width.toFixed(1)}px`,
-          height: `${toRect.height.toFixed(1)}px`,
-          borderRadius: '22px'
-        }
-      ],
-      { duration: durationMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
-    );
-    anim.finished.then(cleanup, cleanup);
-    setTimeout(cleanup, durationMs + 50);
     return;
   }
 
-// Interactive handoff: morph the live pulled or hold-captured proxy seamlessly to exact toRect
-if (activeProxy && typeof activeProxy.animate === 'function') {
-  const startLeft = parseFloat(activeProxy.style.left) || fromRect.left;
-  const startTop = parseFloat(activeProxy.style.top) || fromRect.top;
-  const startWidth = parseFloat(activeProxy.style.width) || fromRect.width;
-  const startHeight = parseFloat(activeProxy.style.height) || fromRect.height;
-  const startRadius = activeProxy.style.borderRadius || '23px';
-  const sizeNearlyMatched =
-    Math.abs(startWidth - toRect.width) <= 3 &&
-    Math.abs(startHeight - toRect.height) <= 3;
-
-  activeProxy.querySelectorAll?.('[data-proxy-horiz]').forEach((el) => {
-    const curOp = el.style.opacity || '0';
-    if (parseFloat(curOp) > 0.01 && typeof el.animate === 'function') {
-      el.animate([{ opacity: curOp }, { opacity: 0 }], {
-        duration: Math.round(durationMs * 0.42),
-        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-        fill: 'forwards'
-      });
-    } else if (el.style) {
-      el.style.opacity = '0';
-    }
+  // Otherwise construct a fresh GPU morph stage from fromEl/toEl and launch compositor flight
+  const stage = createGpuCardMorphStage({
+    fromEl: fromEl || toEl,
+    horizEl: reverse ? toEl : fromEl,
+    horizRect: reverse ? toRect : fromRect,
+    vertEl: reverse ? fromEl : toEl,
+    vertRect: reverse ? fromRect : toRect,
+    initialKind: reverse ? 'vert' : (fromRect.height > fromRect.width ? 'vert' : 'horiz'),
+    doc
   });
-  activeProxy.querySelectorAll?.('[data-proxy-vert]').forEach((el) => {
-    const curOp = el.style.opacity || '0';
-    const curOpNum = parseFloat(curOp);
-    if (curOpNum < 0.99 && typeof el.animate === 'function') {
-      const vDelay = curOpNum < 0.05 ? Math.round(durationMs * 0.18) : 0;
-      el.animate([{ opacity: curOp }, { opacity: 1 }], {
-        delay: vDelay,
-        duration: Math.round(durationMs * 0.62),
-        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
-        fill: 'forwards'
-      });
-    } else if (el.style) {
-      el.style.opacity = '1';
-    }
-  });
-
-  let done = false;
-  const cleanup = () => {
-    if (done) return;
-    done = true;
-    revealTargetAndDissolve(activeProxy, finishCallback);
-  };
-
-  let anim;
-  if (sizeNearlyMatched) {
-    const dx = startLeft - toRect.left;
-    const dy = startTop - toRect.top;
-    Object.assign(activeProxy.style, {
-      left: `${toRect.left.toFixed(1)}px`,
-      top: `${toRect.top.toFixed(1)}px`,
-      width: `${toRect.width.toFixed(1)}px`,
-      height: `${toRect.height.toFixed(1)}px`,
-      borderRadius: '24px',
-      willChange: 'transform, opacity'
-    });
-    anim = activeProxy.animate(
-      [
-        { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)` },
-        { transform: 'translate3d(0, 0, 0)' }
-      ],
-      { duration: durationMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
-    );
-  } else {
-    activeProxy.style.willChange = 'left, top, width, height, border-radius, opacity';
-    anim = activeProxy.animate(
-      [
-        {
-          left: `${startLeft.toFixed(1)}px`,
-          top: `${startTop.toFixed(1)}px`,
-          width: `${startWidth.toFixed(1)}px`,
-          height: `${startHeight.toFixed(1)}px`,
-          borderRadius: startRadius
-        },
-        {
-          left: `${toRect.left.toFixed(1)}px`,
-          top: `${toRect.top.toFixed(1)}px`,
-          width: `${toRect.width.toFixed(1)}px`,
-          height: `${toRect.height.toFixed(1)}px`,
-          borderRadius: '24px'
-        }
-      ],
-      { duration: durationMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
-    );
-  }
-    anim.finished.then(cleanup, cleanup);
-    setTimeout(cleanup, durationMs + 50);
-    return;
-  }
-
-  // Fallback hold-open flight: fixed-layer box morph from fromEl/toEl without non-uniform scale distortion
-  if (!toEl || typeof toEl.cloneNode !== 'function') {
+  if (!stage) {
     if (toEl?.style) {
       toEl.style.transition = '';
       toEl.style.opacity = '';
@@ -940,78 +1068,18 @@ if (activeProxy && typeof activeProxy.animate === 'function') {
     finishCallback?.();
     return;
   }
-
-  let ghost = null;
-  try {
-    ghost = toEl.cloneNode(true);
-  } catch {
-    ghost = null;
+  if (toEl?.style) {
+    toEl.style.transition = 'none';
+    toEl.style.opacity = '0';
   }
-  if (!ghost || typeof ghost.animate !== 'function') {
-    if (toEl?.style) {
-      toEl.style.transition = '';
-      toEl.style.opacity = '';
-    }
-    finishCallback?.();
-    return;
-  }
-  if (typeof ghost.removeAttribute === 'function') ghost.removeAttribute('id');
-  ghost.querySelectorAll?.('[id]').forEach((el) => el.removeAttribute('id'));
-  Object.assign(ghost.style, {
-    position: 'fixed',
-    zIndex: '9999',
-    left: `${fromRect.left.toFixed(1)}px`,
-    top: `${fromRect.top.toFixed(1)}px`,
-    width: `${fromRect.width.toFixed(1)}px`,
-    height: `${fromRect.height.toFixed(1)}px`,
-    margin: '0',
-    padding: '20px',
-    pointerEvents: 'none',
-    visibility: 'visible',
-    opacity: '1',
-    transition: 'none',
-    borderRadius: '22px',
-    willChange: 'left, top, width, height, border-radius, transform, opacity'
+  flyGpuCardMorphStage(stage, {
+    toRect,
+    toEl,
+    targetKind,
+    durationMs,
+    callOnDoneBeforeFade: reverse,
+    onDone: finishCallback
   });
-  ghost.querySelectorAll?.('.cc-slate-vtop, .cc-slate-vmid, .cc-slate-vbot').forEach((el) => {
-    if (typeof el.animate === 'function') {
-      el.animate([{ opacity: 0 }, { opacity: 1 }], {
-        delay: Math.round(durationMs * 0.2),
-        duration: Math.round(durationMs * 0.6),
-        easing: 'ease-out',
-        fill: 'both'
-      });
-    }
-  });
-  doc.body.appendChild(ghost);
-
-  let done = false;
-  const cleanup = () => {
-    if (done) return;
-    done = true;
-    revealTargetAndDissolve(ghost, finishCallback);
-  };
-  const anim = ghost.animate(
-    [
-      {
-        left: `${fromRect.left.toFixed(1)}px`,
-        top: `${fromRect.top.toFixed(1)}px`,
-        width: `${fromRect.width.toFixed(1)}px`,
-        height: `${fromRect.height.toFixed(1)}px`,
-        borderRadius: '22px'
-      },
-      {
-        left: `${toRect.left.toFixed(1)}px`,
-        top: `${toRect.top.toFixed(1)}px`,
-        width: `${toRect.width.toFixed(1)}px`,
-        height: `${toRect.height.toFixed(1)}px`,
-        borderRadius: '24px'
-      }
-    ],
-    { duration: durationMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
-  );
-  anim.finished.then(cleanup, cleanup);
-  setTimeout(cleanup, durationMs + 50);
 }
 
 /**
