@@ -692,138 +692,140 @@ export function morphCardBetweenRects({
           clearTargetStyle();
           onFinish?.();
         };
-        const fadeAnim = el.animate([{ opacity: 1 }, { opacity: 0 }], {
-          duration: 55,
-          easing: 'ease-out',
-          fill: 'forwards'
-        });
-        fadeAnim.finished.then(doneFade, doneFade);
-        setTimeout(doneFade, 80);
-      } else {
-        el.remove();
-        clearTargetStyle();
-        onFinish?.();
-      }
-    };
-    if (typeof win?.requestAnimationFrame === 'function') {
-      win.requestAnimationFrame(beginFade);
+      const fadeAnim = el.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 85,
+        easing: 'ease-out',
+        fill: 'forwards'
+      });
+      fadeAnim.finished.then(doneFade, doneFade);
+      setTimeout(doneFade, 110);
     } else {
-      beginFade();
+      el.remove();
+      clearTargetStyle();
+      onFinish?.();
     }
   };
+  if (typeof win?.requestAnimationFrame === 'function') {
+    win.requestAnimationFrame(beginFade);
+  } else {
+    beginFade();
+  }
+};
 
-  // Interactive handoff: morph the live pulled proxy seamlessly to exact toRect with magnetic settle & cross-dissolve
-  if (activeProxy && typeof activeProxy.animate === 'function') {
-    const startLeft = parseFloat(activeProxy.style.left) || fromRect.left;
-    const startTop = parseFloat(activeProxy.style.top) || fromRect.top;
-    const startWidth = parseFloat(activeProxy.style.width) || fromRect.width;
-    const startHeight = parseFloat(activeProxy.style.height) || fromRect.height;
-    const startRadius = activeProxy.style.borderRadius || '23px';
-    const sizeNearlyMatched =
-      Math.abs(startWidth - toRect.width) <= 3 &&
-      Math.abs(startHeight - toRect.height) <= 3;
+// Interactive handoff: morph the live pulled or hold-captured proxy seamlessly to exact toRect
+if (activeProxy && typeof activeProxy.animate === 'function') {
+  const startLeft = parseFloat(activeProxy.style.left) || fromRect.left;
+  const startTop = parseFloat(activeProxy.style.top) || fromRect.top;
+  const startWidth = parseFloat(activeProxy.style.width) || fromRect.width;
+  const startHeight = parseFloat(activeProxy.style.height) || fromRect.height;
+  const startRadius = activeProxy.style.borderRadius || '23px';
+  const sizeNearlyMatched =
+    Math.abs(startWidth - toRect.width) <= 3 &&
+    Math.abs(startHeight - toRect.height) <= 3;
 
-    activeProxy.querySelectorAll?.('[data-proxy-horiz]').forEach((el) => {
-      const curOp = el.style.opacity || '0';
-      if (parseFloat(curOp) > 0.01 && typeof el.animate === 'function') {
-        el.animate([{ opacity: curOp }, { opacity: 0 }], {
-          duration: Math.round(durationMs * 0.38),
-          easing: 'ease-out',
-          fill: 'forwards'
-        });
-      } else if (el.style) {
-        el.style.opacity = '0';
-      }
-    });
-    activeProxy.querySelectorAll?.('[data-proxy-vert]').forEach((el) => {
-      const curOp = el.style.opacity || '0';
-      if (parseFloat(curOp) < 0.99 && typeof el.animate === 'function') {
-        el.animate([{ opacity: curOp }, { opacity: 1 }], {
-          delay: Math.round(durationMs * 0.1),
-          duration: Math.round(durationMs * 0.62),
-          easing: 'ease-out',
-          fill: 'forwards'
-        });
-      } else if (el.style) {
-        el.style.opacity = '1';
-      }
-    });
-
-    let done = false;
-    const cleanup = () => {
-      if (done) return;
-      done = true;
-      revealTargetAndDissolve(activeProxy, finishCallback);
-    };
-
-    let anim;
-    if (sizeNearlyMatched) {
-      const dx = startLeft - toRect.left;
-      const dy = startTop - toRect.top;
-      Object.assign(activeProxy.style, {
-        left: `${toRect.left.toFixed(1)}px`,
-        top: `${toRect.top.toFixed(1)}px`,
-        width: `${toRect.width.toFixed(1)}px`,
-        height: `${toRect.height.toFixed(1)}px`,
-        borderRadius: '24px',
-        willChange: 'transform, opacity'
+  activeProxy.querySelectorAll?.('[data-proxy-horiz]').forEach((el) => {
+    const curOp = el.style.opacity || '0';
+    if (parseFloat(curOp) > 0.01 && typeof el.animate === 'function') {
+      el.animate([{ opacity: curOp }, { opacity: 0 }], {
+        duration: Math.round(durationMs * 0.42),
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        fill: 'forwards'
       });
-      anim = activeProxy.animate(
-        [
-          {
-            transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(1)`,
-            offset: 0,
-            easing: 'cubic-bezier(0.16, 1, 0.3, 1)'
-          },
-          {
-            transform: 'translate3d(0, 1.5px, 0) scale(0.993)',
-            offset: 0.74,
-            easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
-          },
-          {
-            transform: 'translate3d(0, 0, 0) scale(1)',
-            offset: 1
-          }
-        ],
-        { duration: durationMs, easing: 'linear', fill: 'forwards' }
-      );
-    } else {
-      activeProxy.style.willChange = 'left, top, width, height, border-radius, transform, opacity';
-      anim = activeProxy.animate(
-        [
-          {
-            left: `${startLeft.toFixed(1)}px`,
-            top: `${startTop.toFixed(1)}px`,
-            width: `${startWidth.toFixed(1)}px`,
-            height: `${startHeight.toFixed(1)}px`,
-            borderRadius: startRadius,
-            transform: 'translate3d(0, 0, 0) scale(1)',
-            offset: 0,
-            easing: 'cubic-bezier(0.16, 1, 0.3, 1)'
-          },
-          {
-            left: `${toRect.left.toFixed(1)}px`,
-            top: `${toRect.top.toFixed(1)}px`,
-            width: `${toRect.width.toFixed(1)}px`,
-            height: `${toRect.height.toFixed(1)}px`,
-            borderRadius: '24px',
-            transform: 'translate3d(0, 1.5px, 0) scale(0.993)',
-            offset: 0.78,
-            easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
-          },
-          {
-            left: `${toRect.left.toFixed(1)}px`,
-            top: `${toRect.top.toFixed(1)}px`,
-            width: `${toRect.width.toFixed(1)}px`,
-            height: `${toRect.height.toFixed(1)}px`,
-            borderRadius: '24px',
-            transform: 'translate3d(0, 0, 0) scale(1)',
-            offset: 1
-          }
-        ],
-        { duration: durationMs, easing: 'linear', fill: 'forwards' }
-      );
+    } else if (el.style) {
+      el.style.opacity = '0';
     }
+  });
+  activeProxy.querySelectorAll?.('[data-proxy-vert]').forEach((el) => {
+    const curOp = el.style.opacity || '0';
+    const curOpNum = parseFloat(curOp);
+    if (curOpNum < 0.99 && typeof el.animate === 'function') {
+      const vDelay = curOpNum < 0.05 ? Math.round(durationMs * 0.18) : 0;
+      el.animate([{ opacity: curOp }, { opacity: 1 }], {
+        delay: vDelay,
+        duration: Math.round(durationMs * 0.62),
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        fill: 'forwards'
+      });
+    } else if (el.style) {
+      el.style.opacity = '1';
+    }
+  });
+
+  let done = false;
+  const cleanup = () => {
+    if (done) return;
+    done = true;
+    revealTargetAndDissolve(activeProxy, finishCallback);
+  };
+
+  let anim;
+  if (sizeNearlyMatched) {
+    const dx = startLeft - toRect.left;
+    const dy = startTop - toRect.top;
+    Object.assign(activeProxy.style, {
+      left: `${toRect.left.toFixed(1)}px`,
+      top: `${toRect.top.toFixed(1)}px`,
+      width: `${toRect.width.toFixed(1)}px`,
+      height: `${toRect.height.toFixed(1)}px`,
+      borderRadius: '24px',
+      willChange: 'transform, opacity'
+    });
+    anim = activeProxy.animate(
+      [
+        {
+          transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(1)`,
+          offset: 0,
+          easing: 'cubic-bezier(0.16, 1, 0.3, 1)'
+        },
+        {
+          transform: 'translate3d(0, 1.5px, 0) scale(0.994)',
+          offset: 0.76,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+        },
+        {
+          transform: 'translate3d(0, 0, 0) scale(1)',
+          offset: 1
+        }
+      ],
+      { duration: durationMs, easing: 'linear', fill: 'forwards' }
+    );
+  } else {
+    activeProxy.style.willChange = 'left, top, width, height, border-radius, transform, opacity';
+    anim = activeProxy.animate(
+      [
+        {
+          left: `${startLeft.toFixed(1)}px`,
+          top: `${startTop.toFixed(1)}px`,
+          width: `${startWidth.toFixed(1)}px`,
+          height: `${startHeight.toFixed(1)}px`,
+          borderRadius: startRadius,
+          transform: 'translate3d(0, 0, 0) scale(1)',
+          offset: 0,
+          easing: 'cubic-bezier(0.16, 1, 0.3, 1)'
+        },
+        {
+          left: `${toRect.left.toFixed(1)}px`,
+          top: `${toRect.top.toFixed(1)}px`,
+          width: `${toRect.width.toFixed(1)}px`,
+          height: `${toRect.height.toFixed(1)}px`,
+          borderRadius: '24px',
+          transform: 'translate3d(0, 1.5px, 0) scale(0.994)',
+          offset: 0.80,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+        },
+        {
+          left: `${toRect.left.toFixed(1)}px`,
+          top: `${toRect.top.toFixed(1)}px`,
+          width: `${toRect.width.toFixed(1)}px`,
+          height: `${toRect.height.toFixed(1)}px`,
+          borderRadius: '24px',
+          transform: 'translate3d(0, 0, 0) scale(1)',
+          offset: 1
+        }
+      ],
+      { duration: durationMs, easing: 'linear', fill: 'forwards' }
+    );
+  }
     anim.finished.then(cleanup, cleanup);
     setTimeout(cleanup, durationMs + 50);
     return;
