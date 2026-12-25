@@ -10444,7 +10444,7 @@ html[data-theme="cream"] .urp-welcome-google-btn {
   contain: layout style paint;
   will-change: left, top, width, height, border-radius, transform, opacity;
   transform: translate3d(0, 0, 0);
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.40);
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.54), 0 2px 8px rgba(0, 0, 0, 0.36);
 }
 .urp-pull-morph-proxy .cc-slate-vtype,
 .urp-pull-morph-proxy .cc-slate-vname,

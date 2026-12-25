@@ -638,12 +638,12 @@ export function morphCardBetweenRects({
           }
         };
         const fadeAnim = el.animate([{ opacity: 1 }, { opacity: 0 }], {
-          duration: 85,
+          duration: 55,
           easing: 'ease-out',
           fill: 'forwards'
         });
         fadeAnim.finished.then(doneFade, doneFade);
-        setTimeout(doneFade, 110);
+        setTimeout(doneFade, 75);
       } else {
         el.remove();
         if (!callOnFinishBeforeFade) {
@@ -652,11 +652,7 @@ export function morphCardBetweenRects({
         }
       }
     };
-    if (typeof win?.requestAnimationFrame === 'function') {
-      win.requestAnimationFrame(beginFade);
-    } else {
-      beginFade();
-    }
+    beginFade();
   };
 
   // Close/reverse flight: continuously morph portrait Slate card back into horizontal Home card
@@ -692,22 +688,32 @@ export function morphCardBetweenRects({
       if (artNode && typeof artNode.cloneNode === 'function') {
         const artClone = artNode.cloneNode(true);
         if (artClone.style) {
-          artClone.style.objectFit = 'cover';
+          artClone.style.objectFit = artClone.classList?.contains('wc-art-photo') ? 'cover' : 'fill';
           artClone.style.width = '100%';
           artClone.style.height = '100%';
         }
         revProxy.appendChild(artClone);
       }
 
+      const hW = Math.max(220, toRect.width || 346);
+      const hH = Math.max(150, toRect.height || 200);
+      const vW = Math.max(180, fromRect.width || 224);
+      const vH = Math.max(260, fromRect.height || 344);
+
       const hLayer = doc.createElement('div');
       hLayer.setAttribute('data-proxy-horiz', '1');
       Object.assign(hLayer.style, {
         position: 'absolute',
-        inset: '0',
+        left: '50%',
+        top: '50%',
+        width: `${hW.toFixed(1)}px`,
+        height: `${hH.toFixed(1)}px`,
+        transform: 'translate3d(-50%, -50%, 0)',
         padding: '18px 20px 16px',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
+        boxSizing: 'border-box',
         pointerEvents: 'none',
         zIndex: '1',
         opacity: '0'
@@ -728,11 +734,16 @@ export function morphCardBetweenRects({
       vLayer.setAttribute('data-proxy-vert', '1');
       Object.assign(vLayer.style, {
         position: 'absolute',
-        inset: '0',
+        left: '50%',
+        top: '50%',
+        width: `${vW.toFixed(1)}px`,
+        height: `${vH.toFixed(1)}px`,
+        transform: 'translate3d(-50%, -50%, 0)',
         padding: '20px',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
+        boxSizing: 'border-box',
         pointerEvents: 'none',
         zIndex: '1',
         opacity: '1'
@@ -803,7 +814,7 @@ export function morphCardBetweenRects({
       done = true;
       revealTargetAndDissolve(revProxy, finishCallback, { callOnFinishBeforeFade: true });
     };
-    revProxy.style.willChange = 'left, top, width, height, border-radius, transform, opacity';
+    revProxy.style.willChange = 'left, top, width, height, border-radius, opacity';
     const anim = revProxy.animate(
       [
         {
@@ -811,32 +822,17 @@ export function morphCardBetweenRects({
           top: `${startTop.toFixed(1)}px`,
           width: `${startWidth.toFixed(1)}px`,
           height: `${startHeight.toFixed(1)}px`,
-          borderRadius: startRadius,
-          transform: 'translate3d(0, 0, 0) scale(1)',
-          offset: 0,
-          easing: 'cubic-bezier(0.16, 1, 0.3, 1)'
+          borderRadius: startRadius
         },
         {
           left: `${toRect.left.toFixed(1)}px`,
           top: `${toRect.top.toFixed(1)}px`,
           width: `${toRect.width.toFixed(1)}px`,
           height: `${toRect.height.toFixed(1)}px`,
-          borderRadius: '22px',
-          transform: 'translate3d(0, -1.5px, 0) scale(0.995)',
-          offset: 0.78,
-          easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
-        },
-        {
-          left: `${toRect.left.toFixed(1)}px`,
-          top: `${toRect.top.toFixed(1)}px`,
-          width: `${toRect.width.toFixed(1)}px`,
-          height: `${toRect.height.toFixed(1)}px`,
-          borderRadius: '22px',
-          transform: 'translate3d(0, 0, 0) scale(1)',
-          offset: 1
+          borderRadius: '22px'
         }
       ],
-      { duration: durationMs, easing: 'linear', fill: 'forwards' }
+      { duration: durationMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
     );
     anim.finished.then(cleanup, cleanup);
     setTimeout(cleanup, durationMs + 50);
@@ -903,25 +899,13 @@ if (activeProxy && typeof activeProxy.animate === 'function') {
     });
     anim = activeProxy.animate(
       [
-        {
-          transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(1)`,
-          offset: 0,
-          easing: 'cubic-bezier(0.16, 1, 0.3, 1)'
-        },
-        {
-          transform: 'translate3d(0, 1.5px, 0) scale(0.994)',
-          offset: 0.76,
-          easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
-        },
-        {
-          transform: 'translate3d(0, 0, 0) scale(1)',
-          offset: 1
-        }
+        { transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)` },
+        { transform: 'translate3d(0, 0, 0)' }
       ],
-      { duration: durationMs, easing: 'linear', fill: 'forwards' }
+      { duration: durationMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
     );
   } else {
-    activeProxy.style.willChange = 'left, top, width, height, border-radius, transform, opacity';
+    activeProxy.style.willChange = 'left, top, width, height, border-radius, opacity';
     anim = activeProxy.animate(
       [
         {
@@ -929,32 +913,17 @@ if (activeProxy && typeof activeProxy.animate === 'function') {
           top: `${startTop.toFixed(1)}px`,
           width: `${startWidth.toFixed(1)}px`,
           height: `${startHeight.toFixed(1)}px`,
-          borderRadius: startRadius,
-          transform: 'translate3d(0, 0, 0) scale(1)',
-          offset: 0,
-          easing: 'cubic-bezier(0.16, 1, 0.3, 1)'
+          borderRadius: startRadius
         },
         {
           left: `${toRect.left.toFixed(1)}px`,
           top: `${toRect.top.toFixed(1)}px`,
           width: `${toRect.width.toFixed(1)}px`,
           height: `${toRect.height.toFixed(1)}px`,
-          borderRadius: '24px',
-          transform: 'translate3d(0, 1.5px, 0) scale(0.994)',
-          offset: 0.80,
-          easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
-        },
-        {
-          left: `${toRect.left.toFixed(1)}px`,
-          top: `${toRect.top.toFixed(1)}px`,
-          width: `${toRect.width.toFixed(1)}px`,
-          height: `${toRect.height.toFixed(1)}px`,
-          borderRadius: '24px',
-          transform: 'translate3d(0, 0, 0) scale(1)',
-          offset: 1
+          borderRadius: '24px'
         }
       ],
-      { duration: durationMs, easing: 'linear', fill: 'forwards' }
+      { duration: durationMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
     );
   }
     anim.finished.then(cleanup, cleanup);
@@ -1029,32 +998,17 @@ if (activeProxy && typeof activeProxy.animate === 'function') {
         top: `${fromRect.top.toFixed(1)}px`,
         width: `${fromRect.width.toFixed(1)}px`,
         height: `${fromRect.height.toFixed(1)}px`,
-        borderRadius: '22px',
-        transform: 'translate3d(0, 0, 0) scale(1)',
-        offset: 0,
-        easing: 'cubic-bezier(0.16, 1, 0.3, 1)'
+        borderRadius: '22px'
       },
       {
         left: `${toRect.left.toFixed(1)}px`,
         top: `${toRect.top.toFixed(1)}px`,
         width: `${toRect.width.toFixed(1)}px`,
         height: `${toRect.height.toFixed(1)}px`,
-        borderRadius: '24px',
-        transform: 'translate3d(0, 1.5px, 0) scale(0.993)',
-        offset: 0.78,
-        easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
-      },
-      {
-        left: `${toRect.left.toFixed(1)}px`,
-        top: `${toRect.top.toFixed(1)}px`,
-        width: `${toRect.width.toFixed(1)}px`,
-        height: `${toRect.height.toFixed(1)}px`,
-        borderRadius: '24px',
-        transform: 'translate3d(0, 0, 0) scale(1)',
-        offset: 1
+        borderRadius: '24px'
       }
     ],
-    { duration: durationMs, easing: 'linear', fill: 'forwards' }
+    { duration: durationMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
   );
   anim.finished.then(cleanup, cleanup);
   setTimeout(cleanup, durationMs + 50);
