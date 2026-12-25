@@ -1790,6 +1790,8 @@ function navigateTo(patch, { pushHistory = true, scrollTop = null } = {}) {
     walletReorderTimer = null;
   }
   walletReorderLock = false;
+  walletReorderInterrupt = null;
+  ccCloseGeneration += 1;
   const currentScroll = readCurrentMainScroll();
   const prev = snapshotRouteState(ui, currentScroll);
   const prevKey = getRouteScrollKey(prev);
@@ -3984,6 +3986,8 @@ function buildCardPerimeterPath(w, h, r, inset = 2) {
 let activeWalletResizeObserver = null;
 let walletReorderLock = false;
 let walletReorderTimer = null;
+let walletReorderInterrupt = null;
+let ccCloseGeneration = 0;
 
 function buildLightningBranchPath(x, y, w, h, tick) {
   const cx = w / 2;
@@ -4143,6 +4147,7 @@ function bindWalletCardEvents(root) {
     };
 
     const openCustomCardForFront = (preSnap = null) => {
+      ccCloseGeneration += 1;
       longFired = true;
       active = false;
       clearHold();
@@ -4448,7 +4453,31 @@ function bindWalletCardEvents(root) {
     frontCard.addEventListener('pointerdown', (e) => {
       if (e.button && e.button !== 0) return;
       if (e.target.closest('button')) return;
-      if (walletReorderLock) return;
+      if (walletReorderLock) {
+        if (typeof walletReorderInterrupt === 'function') {
+          const sx = e.clientX;
+          const sy = e.clientY;
+          walletReorderInterrupt();
+          if (typeof window !== 'undefined') {
+            const onInterruptedUp = (upEv) => {
+              window.removeEventListener('pointerup', onInterruptedUp, true);
+              window.removeEventListener('pointercancel', onInterruptedCancel, true);
+              const movedDist = Math.hypot((upEv?.clientX ?? sx) - sx, (upEv?.clientY ?? sy) - sy);
+              if (movedDist < 12 && !(upEv?.target && upEv.target.closest && upEv.target.closest('button'))) {
+                const freshFront = root.querySelector('.urp-wallet-card[data-depth="0"]');
+                if (freshFront) freshFront.dispatchEvent(new CustomEvent('urp:cycle-next'));
+              }
+            };
+            const onInterruptedCancel = () => {
+              window.removeEventListener('pointerup', onInterruptedUp, true);
+              window.removeEventListener('pointercancel', onInterruptedCancel, true);
+            };
+            window.addEventListener('pointerup', onInterruptedUp, { capture: true, once: true });
+            window.addEventListener('pointercancel', onInterruptedCancel, { capture: true, once: true });
+          }
+        }
+        return;
+      }
       startX = e.clientX;
       startY = e.clientY;
       pullLastY = e.clientY;
@@ -4586,6 +4615,7 @@ function bindWalletCardEvents(root) {
     const commitWalletStageAfterCycle = (delta) => {
       walletReorderTimer = null;
       walletReorderLock = false;
+      walletReorderInterrupt = null;
       ui = {
         ...ui,
         walletCycleOffset: (ui.walletCycleOffset || 0) + delta,
@@ -4704,6 +4734,14 @@ function bindWalletCardEvents(root) {
           if (walletReorderTimer) clearTimeout(walletReorderTimer);
           commitWalletStageAfterCycle(delta);
         };
+        walletReorderInterrupt = () => {
+          for (const a of anims) {
+            try {
+              a.cancel();
+            } catch {}
+          }
+          done();
+        };
         if (walletReorderTimer) clearTimeout(walletReorderTimer);
         walletReorderTimer = setTimeout(done, duration + 650);
         Promise.all(anims.map((a) => a.finished.catch(() => {}))).then(done);
@@ -4715,9 +4753,15 @@ function bindWalletCardEvents(root) {
       stackEl.dataset.reordering = 'next';
       stackEl.classList.add('is-reordering-next');
 
+      walletReorderInterrupt = () => {
+        if (walletReorderTimer) clearTimeout(walletReorderTimer);
+        commitWalletStageAfterCycle(delta);
+      };
       if (walletReorderTimer) clearTimeout(walletReorderTimer);
       walletReorderTimer = setTimeout(() => commitWalletStageAfterCycle(delta), durationMs);
     };
+
+    frontCard.addEventListener('urp:cycle-next', () => triggerCycle('next', null));
 
     const finish = () => {
       if (longFired) return;
@@ -6353,8 +6397,10 @@ function bindWalletCardEvents(root) {
       document.body.querySelectorAll('.urp-pull-morph-proxy, .urp-pull-scrim').forEach((n) => n.remove());
     }
     const sheetEl = root.querySelector('#urp-custom-card-sheet');
+    const closeGen = ++ccCloseGeneration;
     const finalize = () => {
       ccClosing = false;
+      if (closeGen !== ccCloseGeneration) return;
       ui = { ...ui, walletManageOpen: false, walletDetailId: null, customCardDraft: null, customCardViewMode: 'studio', slateSkinTrayOpen: false, slateSkinCat: 'all' };
       render();
     };
@@ -6363,6 +6409,9 @@ function bindWalletCardEvents(root) {
       return;
     }
     ccClosing = true;
+    sheetEl.style.pointerEvents = 'none';
+    const backdropElEarly = sheetEl.closest('.sheet-backdrop');
+    if (backdropElEarly) backdropElEarly.style.pointerEvents = 'none';
     const sourceCard = sheetEl.classList.contains('is-slate-mode')
       ? sheetEl.querySelector('.cc-slate-vcard.is-active')
       : sheetEl.querySelector('#urp-cc-live-preview');
@@ -6929,6 +6978,20 @@ function applyThemeAttribute(themeMode = 'dark') {
   if (typeof document === 'undefined') return;
   const resolved = themeMode === 'light' || themeMode === 'cream' || themeMode === 'system' ? themeMode : 'dark';
   document.documentElement.dataset.theme = resolved;
+  let effective = resolved;
+  if (effective === 'system' && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+    effective = window.matchMedia('(prefers-color-scheme: light)').matches ? 'system-light' : 'dark';
+  }
+  const themeColor =
+    effective === 'light'
+      ? '#fafafa'
+      : effective === 'cream'
+        ? '#f7f4ee'
+        : effective === 'system-light'
+          ? '#f2f2f7'
+          : '#000000';
+  const metaTheme = document.querySelector('meta[name="theme-color"]');
+  if (metaTheme) metaTheme.setAttribute('content', themeColor);
 }
 
 function renderStatusToast() {

@@ -282,8 +282,10 @@ html[data-standalone="true"] .urp-shell,
   transition: opacity var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
 }
 
-.icon-btn:hover {
-  background-color: rgba(255, 255, 255, 0.08);
+@media (hover: hover) and (pointer: fine) {
+  .icon-btn:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+  }
 }
 
 .icon-btn:active {
@@ -315,8 +317,10 @@ html[data-standalone="true"] .urp-shell,
   text-align: left;
 }
 
-.month-trigger:hover {
-  background: rgba(255, 255, 255, 0.06);
+@media (hover: hover) and (pointer: fine) {
+  .month-trigger:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
 }
 
 .month-label-row {
@@ -528,8 +532,10 @@ html[data-standalone="true"] .urp-shell,
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 
-.cal-cell:hover {
-  background: rgba(255, 255, 255, 0.04);
+@media (hover: hover) and (pointer: fine) {
+  .cal-cell:hover {
+    background: rgba(255, 255, 255, 0.04);
+  }
 }
 
 .cal-cell.is-outside {
@@ -1028,8 +1034,10 @@ html[data-standalone="true"] .urp-shell,
   transition: background-color var(--dur-fast) var(--ease-out);
 }
 
-.mp-month-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
+@media (hover: hover) and (pointer: fine) {
+  .mp-month-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
 }
 
 .mp-month-btn.is-active {
@@ -1118,8 +1126,10 @@ html[data-standalone="true"] .urp-shell,
   border-bottom: none;
 }
 
-.tx-row:hover {
-  background: rgba(255, 255, 255, 0.04);
+@media (hover: hover) and (pointer: fine) {
+  .tx-row:hover {
+    background: rgba(255, 255, 255, 0.04);
+  }
 }
 
 .tx-flat-left {
@@ -1843,6 +1853,16 @@ html[data-standalone="true"] .urp-shell,
   min-width: 0;
 }
 
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select,
+  .field-input,
+  .field-select {
+    font-size: 16px;
+  }
+}
+
 .field-select option {
   background: #1c1c1e;
   color: #ffffff;
@@ -2006,8 +2026,10 @@ html[data-standalone="true"] .urp-shell,
   font-size: 16px;
 }
 
-.calc-key:hover {
-  background: rgba(255, 255, 255, 0.14);
+@media (hover: hover) and (pointer: fine) {
+  .calc-key:hover {
+    background: rgba(255, 255, 255, 0.14);
+  }
 }
 
 .calc-key.is-op {
@@ -2131,8 +2153,8 @@ html[data-standalone="true"] .urp-shell,
   padding: 0;
   border-radius: 14px;
   background: rgba(38, 38, 40, 0.76);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
   border: 0.5px solid rgba(255, 255, 255, 0.14);
   box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.12), 0 18px 46px rgba(0, 0, 0, 0.54);
   opacity: 0;
@@ -2846,8 +2868,10 @@ html[data-theme="cream"] .search-uimenu-gap {
   white-space: nowrap;
 }
 
-.pill-action:hover {
-  background: rgba(255, 255, 255, 0.08);
+@media (hover: hover) and (pointer: fine) {
+  .pill-action:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
 }
 
 /* Bottom Tab Bar (Mobile — 3 tabs exact match) */
@@ -3079,8 +3103,10 @@ html[data-theme="cream"] .search-uimenu-gap {
   border-bottom: none;
 }
 
-.settings-row:hover {
-  background: rgba(255, 255, 255, 0.05);
+@media (hover: hover) and (pointer: fine) {
+  .settings-row:hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
 }
 
 .settings-row-left {
@@ -3144,7 +3170,9 @@ html[data-theme="cream"] .search-uimenu-gap {
     box-shadow: 0 6px 18px rgba(10, 132, 255, 0.34);
     transition: transform var(--dur-fast) var(--ease-spring), opacity var(--dur-fast) var(--ease-out);
   }
-  .desktop-add-btn:hover { opacity: 0.92; }
+  @media (hover: hover) and (pointer: fine) {
+    .desktop-add-btn:hover { opacity: 0.92; }
+  }
   .desktop-add-btn:active { transform: scale(0.95); }
 
   .settings-detail-pane .subpage-body--with-float {
@@ -3309,8 +3337,10 @@ html[data-theme="cream"] .search-uimenu-gap {
   color: var(--accent-blue);
 }
 
-.floating-pill--subpage .pill-action:hover {
-  background: var(--accent-blue-tint);
+@media (hover: hover) and (pointer: fine) {
+  .floating-pill--subpage .pill-action:hover {
+    background: var(--accent-blue-tint);
+  }
 }
 
 .urp-shell[data-has-overlay="true"] .urp-main {
@@ -7630,7 +7660,7 @@ html[data-nav-style="floating"][data-theme="cream"] .tab-bar--five .tab-add-btn 
   transform: scale(0.92);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .home-icon-btn:hover,
   .wc-classic-chip:hover,
   .wc-style-option:hover {
@@ -8485,11 +8515,18 @@ html[data-theme="light"] .urp-sort-menu {
   cursor: pointer;
   text-align: left;
 }
-.urp-sort-menu-item:hover,
 .urp-sort-menu-item.is-active {
   background: rgba(10, 132, 255, 0.13);
   color: var(--accent-blue);
   font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .urp-sort-menu-item:hover {
+    background: rgba(10, 132, 255, 0.13);
+    color: var(--accent-blue);
+    font-weight: 600;
+  }
 }
 .urp-sort-check {
   font-size: 13px;
@@ -10407,6 +10444,7 @@ html[data-theme="cream"] .urp-welcome-google-btn {
   contain: layout style paint;
   will-change: left, top, width, height, border-radius, transform, opacity;
   transform: translate3d(0, 0, 0);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.40);
 }
 .urp-pull-morph-proxy .cc-slate-vtype,
 .urp-pull-morph-proxy .cc-slate-vname,
