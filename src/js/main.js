@@ -4150,6 +4150,9 @@ function bindWalletCardEvents(root) {
       const wid = frontCard.dataset.walletCardId || null;
       const snap = preSnap?.rect ? preSnap : captureCardSnapshot(frontCard);
       const activeProxy = preSnap?.activeProxy || null;
+      const handedScrim = preSnap?.scrimEl || null;
+      const scrimStartOp = Number.isFinite(preSnap?.scrimOpacity) ? preSnap.scrimOpacity : 0;
+      const landingMs = Number.isFinite(preSnap?.landingMs) ? preSnap.landingMs : (activeProxy ? 310 : 360);
       const fromPulled = Boolean(activeProxy || preSnap?.rect);
       const targetAcc = (domain.accounts || []).find((a) => a.id === wid);
       const artId = targetAcc?.cardArtId || '';
@@ -4168,41 +4171,85 @@ function bindWalletCardEvents(root) {
       render();
       if (prefersReducedMotion() || !snap.rect || snap.rect.width <= 0 || snap.rect.height <= 0) {
         if (activeProxy?.remove) activeProxy.remove();
+        if (handedScrim?.remove) handedScrim.remove();
         return;
       }
       const sheetEl = root.querySelector('#urp-custom-card-sheet');
       const activeVcard = root.querySelector('.cc-slate-vcard.is-active')
         || (wid ? root.querySelector(`[data-slate-pick="${wid}"]`) : null);
       const backdropEl = sheetEl?.closest('.sheet-backdrop');
-      if (backdropEl && typeof backdropEl.animate === 'function') {
-        backdropEl.animate([{ opacity: fromPulled ? 0.5 : 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out', fill: 'none' });
+      const track = root.querySelector('[data-slate-track]');
+      if (track && activeVcard) {
+        track.scrollLeft = Math.max(0, activeVcard.offsetLeft - (track.clientWidth - activeVcard.offsetWidth) / 2);
       }
-      sheetEl?.querySelectorAll('.cc-sticky-chrome, .cc-slate-hero, .cc-slate-bottom-dock').forEach((el) => {
-        if (typeof el.animate !== 'function') return;
-        el.animate(
+      const toRect = activeVcard && typeof activeVcard.getBoundingClientRect === 'function'
+        ? activeVcard.getBoundingClientRect()
+        : null;
+
+      if (backdropEl && typeof backdropEl.animate === 'function') {
+        backdropEl.animate(
+          [{ opacity: fromPulled ? Math.max(0.08, scrimStartOp) : 0 }, { opacity: 1 }],
+          { duration: Math.round(landingMs * 0.85), easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
+        );
+      }
+      if (handedScrim?.remove) handedScrim.remove();
+
+      if (sheetEl && typeof sheetEl.animate === 'function') {
+        sheetEl.animate(
           [
-            { opacity: 0, transform: 'translate3d(0, 10px, 0)' },
+            { opacity: 0, transform: 'translate3d(0, 32px, 0)' },
             { opacity: 1, transform: 'translate3d(0, 0, 0)' }
           ],
-          { duration: 240, delay: 30, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'both' }
+          { duration: Math.round(landingMs * 0.94), easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' }
+        );
+      }
+      [
+        ['.cc-sticky-chrome', 35, 280, -6],
+        ['.cc-slate-hero-name', 70, 300, 10],
+        ['.cc-slate-hero-sub', 100, 300, 10],
+        ['.cc-slate-bottom-dock', 95, 320, 14]
+      ].forEach(([sel, delay, dur, offsetY]) => {
+        const el = sheetEl?.querySelector(sel);
+        if (!el || typeof el.animate !== 'function') return;
+        el.animate(
+          [
+            { opacity: 0, transform: `translate3d(0, ${offsetY}px, 0)` },
+            { opacity: 1, transform: 'translate3d(0, 0, 0)' }
+          ],
+          { duration: dur, delay, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' }
         );
       });
-      if (activeVcard && typeof activeVcard.getBoundingClientRect === 'function') {
-        const track = root.querySelector('[data-slate-track]');
-        if (track) {
-          track.scrollLeft = Math.max(0, activeVcard.offsetLeft - (track.clientWidth - activeVcard.offsetWidth) / 2);
-        }
-        const toRect = activeVcard.getBoundingClientRect();
+
+      if (track && activeVcard) {
+        const vcards = Array.from(track.querySelectorAll('.cc-slate-vcard'));
+        const actIdx = vcards.indexOf(activeVcard);
+        vcards.forEach((el, idx) => {
+          if (el === activeVcard || typeof el.animate !== 'function') return;
+          if (actIdx >= 0 && Math.abs(idx - actIdx) > 2) return;
+          const dir = idx < actIdx ? 1 : -1;
+          el.animate(
+            [
+              { opacity: 0, transform: `translate3d(${dir * 26}px, 0, 0) scale(0.93)` },
+              { opacity: 0.62, transform: 'translate3d(0, 0, 0) scale(1)' }
+            ],
+            { duration: 320, delay: 85, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'backwards' }
+          );
+        });
+      }
+
+      if (activeVcard && toRect && toRect.width > 0 && toRect.height > 0) {
+        activeVcard.style.transition = 'none';
+        activeVcard.style.opacity = '0';
         morphCardBetweenRects({
           fromEl: frontCard,
           fromRect: snap.rect,
           toEl: activeVcard,
           toRect,
           activeProxy,
-          durationMs: fromPulled ? 280 : 340
+          durationMs: landingMs
         });
-      } else if (activeProxy?.remove) {
-        activeProxy.remove();
+      } else {
+        if (activeProxy?.remove) activeProxy.remove();
       }
     };
 
@@ -4213,6 +4260,8 @@ function bindWalletCardEvents(root) {
     let pullCurrentY = 0;
     let pullBaseRect = null;
     let pullProxy = null;
+    let pullScrim = null;
+    let pullScrimOp = 0;
     let pullHorizLayer = null;
     let pullVertLayer = null;
     let pullRafId = null;
@@ -4226,6 +4275,11 @@ function bindWalletCardEvents(root) {
         pullProxy.remove();
         pullProxy = null;
       }
+      if (pullScrim) {
+        pullScrim.remove();
+        pullScrim = null;
+      }
+      pullScrimOp = 0;
       pullHorizLayer = null;
       pullVertLayer = null;
       pullBaseRect = null;
@@ -4233,9 +4287,16 @@ function bindWalletCardEvents(root) {
 
     const createPullMorphProxy = () => {
       if (!frontCard || typeof document === 'undefined' || !document.body) return null;
+      document.body.querySelectorAll('.urp-pull-morph-proxy, .urp-pull-scrim').forEach((n) => n.remove());
       const r = frontCard.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) return null;
       pullBaseRect = r;
+
+      const scrim = document.createElement('div');
+      scrim.className = 'urp-pull-scrim';
+      document.body.appendChild(scrim);
+      pullScrim = scrim;
+      pullScrimOp = 0;
 
       const proxy = document.createElement('div');
       const cardStyleAttr = frontCard.getAttribute('style') || '';
@@ -4253,9 +4314,8 @@ function bindWalletCardEvents(root) {
         borderRadius: '22px',
         pointerEvents: 'none',
         overflow: 'hidden',
-        contain: 'layout style',
         transition: 'none',
-        transform: 'none',
+        transform: 'translate3d(0, 0, 0)',
         opacity: '1',
         boxSizing: 'border-box'
       });
@@ -4351,7 +4411,7 @@ function bindWalletCardEvents(root) {
       const curW = pullBaseRect.width + (224 - pullBaseRect.width) * shapeP;
       const curH = pullBaseRect.height + (344 - pullBaseRect.height) * p;
       const curLeft = pullBaseRect.left + (pullBaseRect.width - curW) / 2;
-      const curTop = pullBaseRect.top + p * 34;
+      const curTop = pullBaseRect.top + p * 54;
       const curRadius = 22 + 2 * shapeP;
 
       pullProxy.style.left = `${curLeft.toFixed(1)}px`;
@@ -4365,6 +4425,10 @@ function bindWalletCardEvents(root) {
       }
       if (pullVertLayer) {
         pullVertLayer.style.opacity = String(Math.max(0, Math.min(1, (shapeP - 0.45) / 0.52)).toFixed(3));
+      }
+      if (pullScrim) {
+        pullScrimOp = Math.min(0.62, shapeP * 0.58);
+        pullScrim.style.opacity = pullScrimOp.toFixed(3);
       }
       const backOp = String(Math.max(0.18, 1 - shapeP * 0.72).toFixed(3));
       if (depth1Card) depth1Card.style.opacity = backOp;
@@ -4407,13 +4471,19 @@ function bindWalletCardEvents(root) {
     const resetBackCardsParallax = (animateBack = false) => {
       if (pullProxy && pullBaseRect && animateBack && typeof pullProxy.animate === 'function') {
         const proxyRef = pullProxy;
+        const scrimRef = pullScrim;
         const hRef = pullHorizLayer;
         const vRef = pullVertLayer;
         const target = pullBaseRect;
         pullProxy = null;
+        pullScrim = null;
+        pullScrimOp = 0;
         pullHorizLayer = null;
         pullVertLayer = null;
         pullBaseRect = null;
+        if (scrimRef && typeof scrimRef.animate === 'function') {
+          scrimRef.animate([{ opacity: scrimRef.style.opacity || '0' }, { opacity: 0 }], { duration: 220, easing: 'ease-out', fill: 'forwards' });
+        }
         if (hRef && typeof hRef.animate === 'function') {
           hRef.animate([{ opacity: hRef.style.opacity || '0' }, { opacity: 1 }], { duration: 200, easing: 'ease-out', fill: 'forwards' });
         }
@@ -4445,6 +4515,7 @@ function bindWalletCardEvents(root) {
           done = true;
           frontCard.style.opacity = '';
           proxyRef.remove();
+          if (scrimRef) scrimRef.remove();
         };
         backAnim.finished.then(restore, restore);
         setTimeout(restore, 300);
@@ -4661,12 +4732,25 @@ function bindWalletCardEvents(root) {
         if (pullProxy) applyPullFrame();
         if (finalPullY > 64 || (finalVy > 0.45 && finalPullY > 28)) {
           const handedProxy = pullProxy;
+          const handedScrim = pullScrim;
+          const handedScrimOp = pullScrimOp;
           const handRect = handedProxy ? handedProxy.getBoundingClientRect() : frontCard.getBoundingClientRect();
+          const distFactor = Math.max(0.15, 1 - Math.min(1, finalPullY / 135));
+          const speedTrim = Math.min(55, Math.max(0, finalVy * 32));
+          const landingMs = Math.max(240, Math.min(360, Math.round(250 + distFactor * 110 - speedTrim)));
           pullProxy = null;
+          pullScrim = null;
+          pullScrimOp = 0;
           pullHorizLayer = null;
           pullVertLayer = null;
           pullBaseRect = null;
-          openCustomCardForFront({ rect: handRect, activeProxy: handedProxy });
+          openCustomCardForFront({
+            rect: handRect,
+            activeProxy: handedProxy,
+            scrimEl: handedScrim,
+            scrimOpacity: handedScrimOp,
+            landingMs
+          });
         } else {
           resetBackCardsParallax(true);
         }
@@ -5922,8 +6006,7 @@ function bindWalletCardEvents(root) {
     });
     sheetEl.querySelectorAll('.cc-slate-vcard:not(.is-active)').forEach((el) => {
       if (typeof el.animate !== 'function') return;
-      const targetOp = el.style.opacity || '0.64';
-      el.animate([{ opacity: 0 }, { opacity: targetOp }], { duration: 360, delay: 220, easing: 'ease-out', fill: 'both' });
+      el.animate([{ opacity: 0 }, { opacity: 0.62 }], { duration: 360, delay: 220, easing: 'ease-out', fill: 'backwards' });
     });
     const dockEl = sheetEl.querySelector('.cc-slate-bottom-dock');
     if (dockEl && typeof dockEl.animate === 'function') {
@@ -6256,6 +6339,9 @@ function bindWalletCardEvents(root) {
   let ccClosing = false;
   const closeCustomCardSheetSmooth = () => {
     if (ccClosing) return;
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.querySelectorAll('.urp-pull-morph-proxy, .urp-pull-scrim').forEach((n) => n.remove());
+    }
     const sheetEl = root.querySelector('#urp-custom-card-sheet');
     const finalize = () => {
       ccClosing = false;
@@ -7008,7 +7094,7 @@ function render() {
     if (nextPills && prevPillsScrollLeft > 0) nextPills.scrollLeft = prevPillsScrollLeft;
     const nextDaySheetEl = root.querySelector('.day-sheet');
     const nextOpenSheetKey = nextDaySheetEl ? (nextDaySheetEl.id || 'day-sheet') : null;
-    if (nextDaySheetEl && nextOpenSheetKey !== prevOpenSheetKey && !prefersReducedMotion()) {
+    if (nextDaySheetEl && nextDaySheetEl.id !== 'urp-custom-card-sheet' && nextOpenSheetKey !== prevOpenSheetKey && !prefersReducedMotion()) {
       const nextSheetBackdrop = nextDaySheetEl.closest('.sheet-backdrop');
       nextDaySheetEl.classList.add('is-sheet-entering');
       nextSheetBackdrop?.classList.add('is-sheet-entering');

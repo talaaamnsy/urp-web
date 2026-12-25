@@ -10346,7 +10346,8 @@ html[data-theme="cream"] .urp-welcome-google-btn {
   scroll-snap-align: center;
   border-radius: 24px;
   padding: 20px;
-  border: 0.5px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid var(--wc-border, rgba(255, 255, 255, 0.2));
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.52), 0 3px 10px rgba(0, 0, 0, 0.32);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -10355,10 +10356,64 @@ html[data-theme="cream"] .urp-welcome-google-btn {
   cursor: pointer;
   transition: opacity 180ms ease;
 }
+.cc-slate-vcard::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 86% 14%, var(--wc-sheen, rgba(255, 255, 255, 0.14)), transparent 52%);
+  pointer-events: none;
+}
+.cc-slate-vcard.has-custom-surface::before {
+  background: var(--wc-glow-overlay, radial-gradient(ellipse 68% 62% at 90% 10%, var(--wc-sheen, rgba(255, 255, 255, 0.22)), transparent 62%));
+}
+.cc-slate-vcard::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--wc-sheen, rgba(255, 255, 255, 0.18)), transparent);
+  pointer-events: none;
+}
+.cc-slate-vcard.is-light-surface .cc-slate-vtype,
+.cc-slate-vcard.is-light-surface .cc-slate-vname,
+.cc-slate-vcard.is-light-surface .cc-slate-vbal,
+.cc-slate-vcard.is-light-surface .wc-bal-label {
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+.cc-slate-vcard.is-light-surface .wc-icon-badge {
+  background: rgba(15, 23, 42, 0.09);
+  border-color: rgba(15, 23, 42, 0.14);
+  color: #111827;
+}
 .cc-slate-vcard:not(.is-active) {
   opacity: 0.62;
   content-visibility: auto;
   contain-intrinsic-size: 224px 344px;
+}
+
+.urp-pull-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 9989;
+  background: rgba(0, 0, 0, 0.64);
+  pointer-events: none;
+  opacity: 0;
+  will-change: opacity;
+}
+
+.urp-pull-morph-proxy {
+  contain: layout style paint;
+  will-change: left, top, width, height, border-radius, transform, opacity;
+  transform: translate3d(0, 0, 0);
+}
+.urp-pull-morph-proxy .cc-slate-vtype,
+.urp-pull-morph-proxy .cc-slate-vname,
+.urp-pull-morph-proxy .cc-slate-vbal {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .wc-art-photo {
@@ -10383,6 +10438,9 @@ html[data-theme="cream"] .urp-welcome-google-btn {
   opacity: 0.72;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cc-slate-vname {
@@ -10390,12 +10448,18 @@ html[data-theme="cream"] .urp-welcome-google-btn {
   font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cc-slate-vbal {
   font-size: 19px;
   font-weight: 700;
   letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cc-slate-bottom-dock {

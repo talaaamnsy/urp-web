@@ -671,19 +671,63 @@ export function morphCardBetweenRects({
     return;
   }
 
-  // Interactive handoff: morph the live pulled proxy seamlessly to exact toRect (zero aspect jump, zero blink)
+  const revealTargetAndDissolve = (el, onFinish) => {
+    if (toEl?.style) {
+      toEl.style.transition = 'none';
+      toEl.style.opacity = '1';
+    }
+    const clearTargetStyle = () => {
+      if (toEl?.style) {
+        toEl.style.transition = '';
+        toEl.style.opacity = '';
+      }
+    };
+    const beginFade = () => {
+      if (typeof el.animate === 'function') {
+        let faded = false;
+        const doneFade = () => {
+          if (faded) return;
+          faded = true;
+          el.remove();
+          clearTargetStyle();
+          onFinish?.();
+        };
+        const fadeAnim = el.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: 55,
+          easing: 'ease-out',
+          fill: 'forwards'
+        });
+        fadeAnim.finished.then(doneFade, doneFade);
+        setTimeout(doneFade, 80);
+      } else {
+        el.remove();
+        clearTargetStyle();
+        onFinish?.();
+      }
+    };
+    if (typeof win?.requestAnimationFrame === 'function') {
+      win.requestAnimationFrame(beginFade);
+    } else {
+      beginFade();
+    }
+  };
+
+  // Interactive handoff: morph the live pulled proxy seamlessly to exact toRect with magnetic settle & cross-dissolve
   if (activeProxy && typeof activeProxy.animate === 'function') {
     const startLeft = parseFloat(activeProxy.style.left) || fromRect.left;
     const startTop = parseFloat(activeProxy.style.top) || fromRect.top;
     const startWidth = parseFloat(activeProxy.style.width) || fromRect.width;
     const startHeight = parseFloat(activeProxy.style.height) || fromRect.height;
     const startRadius = activeProxy.style.borderRadius || '23px';
+    const sizeNearlyMatched =
+      Math.abs(startWidth - toRect.width) <= 3 &&
+      Math.abs(startHeight - toRect.height) <= 3;
 
     activeProxy.querySelectorAll?.('[data-proxy-horiz]').forEach((el) => {
       const curOp = el.style.opacity || '0';
       if (parseFloat(curOp) > 0.01 && typeof el.animate === 'function') {
         el.animate([{ opacity: curOp }, { opacity: 0 }], {
-          duration: Math.round(durationMs * 0.45),
+          duration: Math.round(durationMs * 0.38),
           easing: 'ease-out',
           fill: 'forwards'
         });
@@ -695,8 +739,8 @@ export function morphCardBetweenRects({
       const curOp = el.style.opacity || '0';
       if (parseFloat(curOp) < 0.99 && typeof el.animate === 'function') {
         el.animate([{ opacity: curOp }, { opacity: 1 }], {
-          delay: Math.round(durationMs * 0.15),
-          duration: Math.round(durationMs * 0.72),
+          delay: Math.round(durationMs * 0.1),
+          duration: Math.round(durationMs * 0.62),
           easing: 'ease-out',
           fill: 'forwards'
         });
@@ -709,33 +753,77 @@ export function morphCardBetweenRects({
     const cleanup = () => {
       if (done) return;
       done = true;
-      const removeNextFrame = () => activeProxy.remove();
-      if (typeof win?.requestAnimationFrame === 'function') {
-        win.requestAnimationFrame(removeNextFrame);
-      } else {
-        removeNextFrame();
-      }
-      finishCallback?.();
+      revealTargetAndDissolve(activeProxy, finishCallback);
     };
-    const anim = activeProxy.animate(
-      [
-        {
-          left: `${startLeft.toFixed(1)}px`,
-          top: `${startTop.toFixed(1)}px`,
-          width: `${startWidth.toFixed(1)}px`,
-          height: `${startHeight.toFixed(1)}px`,
-          borderRadius: startRadius
-        },
-        {
-          left: `${toRect.left.toFixed(1)}px`,
-          top: `${toRect.top.toFixed(1)}px`,
-          width: `${toRect.width.toFixed(1)}px`,
-          height: `${toRect.height.toFixed(1)}px`,
-          borderRadius: '24px'
-        }
-      ],
-      { duration: durationMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
-    );
+
+    let anim;
+    if (sizeNearlyMatched) {
+      const dx = startLeft - toRect.left;
+      const dy = startTop - toRect.top;
+      Object.assign(activeProxy.style, {
+        left: `${toRect.left.toFixed(1)}px`,
+        top: `${toRect.top.toFixed(1)}px`,
+        width: `${toRect.width.toFixed(1)}px`,
+        height: `${toRect.height.toFixed(1)}px`,
+        borderRadius: '24px',
+        willChange: 'transform, opacity'
+      });
+      anim = activeProxy.animate(
+        [
+          {
+            transform: `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(1)`,
+            offset: 0,
+            easing: 'cubic-bezier(0.16, 1, 0.3, 1)'
+          },
+          {
+            transform: 'translate3d(0, 1.5px, 0) scale(0.993)',
+            offset: 0.74,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+          },
+          {
+            transform: 'translate3d(0, 0, 0) scale(1)',
+            offset: 1
+          }
+        ],
+        { duration: durationMs, easing: 'linear', fill: 'forwards' }
+      );
+    } else {
+      activeProxy.style.willChange = 'left, top, width, height, border-radius, transform, opacity';
+      anim = activeProxy.animate(
+        [
+          {
+            left: `${startLeft.toFixed(1)}px`,
+            top: `${startTop.toFixed(1)}px`,
+            width: `${startWidth.toFixed(1)}px`,
+            height: `${startHeight.toFixed(1)}px`,
+            borderRadius: startRadius,
+            transform: 'translate3d(0, 0, 0) scale(1)',
+            offset: 0,
+            easing: 'cubic-bezier(0.16, 1, 0.3, 1)'
+          },
+          {
+            left: `${toRect.left.toFixed(1)}px`,
+            top: `${toRect.top.toFixed(1)}px`,
+            width: `${toRect.width.toFixed(1)}px`,
+            height: `${toRect.height.toFixed(1)}px`,
+            borderRadius: '24px',
+            transform: 'translate3d(0, 1.5px, 0) scale(0.993)',
+            offset: 0.78,
+            easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+          },
+          {
+            left: `${toRect.left.toFixed(1)}px`,
+            top: `${toRect.top.toFixed(1)}px`,
+            width: `${toRect.width.toFixed(1)}px`,
+            height: `${toRect.height.toFixed(1)}px`,
+            borderRadius: '24px',
+            transform: 'translate3d(0, 0, 0) scale(1)',
+            offset: 1
+          }
+        ],
+        { duration: durationMs, easing: 'linear', fill: 'forwards' }
+      );
+    }
     anim.finished.then(cleanup, cleanup);
     setTimeout(cleanup, durationMs + 50);
     return;
@@ -743,6 +831,10 @@ export function morphCardBetweenRects({
 
   // Fallback hold-open flight: fixed-layer box morph from fromEl/toEl without non-uniform scale distortion
   if (!toEl || typeof toEl.cloneNode !== 'function') {
+    if (toEl?.style) {
+      toEl.style.transition = '';
+      toEl.style.opacity = '';
+    }
     finishCallback?.();
     return;
   }
@@ -754,6 +846,10 @@ export function morphCardBetweenRects({
     ghost = null;
   }
   if (!ghost || typeof ghost.animate !== 'function') {
+    if (toEl?.style) {
+      toEl.style.transition = '';
+      toEl.style.opacity = '';
+    }
     finishCallback?.();
     return;
   }
@@ -773,13 +869,13 @@ export function morphCardBetweenRects({
     opacity: '1',
     transition: 'none',
     borderRadius: '22px',
-    willChange: 'left, top, width, height, border-radius'
+    willChange: 'left, top, width, height, border-radius, transform, opacity'
   });
   ghost.querySelectorAll?.('.cc-slate-vtop, .cc-slate-vmid, .cc-slate-vbot').forEach((el) => {
     if (typeof el.animate === 'function') {
       el.animate([{ opacity: 0 }, { opacity: 1 }], {
-        delay: Math.round(durationMs * 0.25),
-        duration: Math.round(durationMs * 0.65),
+        delay: Math.round(durationMs * 0.2),
+        duration: Math.round(durationMs * 0.6),
         easing: 'ease-out',
         fill: 'both'
       });
@@ -791,13 +887,7 @@ export function morphCardBetweenRects({
   const cleanup = () => {
     if (done) return;
     done = true;
-    const removeNextFrame = () => ghost.remove();
-    if (typeof win?.requestAnimationFrame === 'function') {
-      win.requestAnimationFrame(removeNextFrame);
-    } else {
-      removeNextFrame();
-    }
-    finishCallback?.();
+    revealTargetAndDissolve(ghost, finishCallback);
   };
   const anim = ghost.animate(
     [
@@ -806,17 +896,32 @@ export function morphCardBetweenRects({
         top: `${fromRect.top.toFixed(1)}px`,
         width: `${fromRect.width.toFixed(1)}px`,
         height: `${fromRect.height.toFixed(1)}px`,
-        borderRadius: '22px'
+        borderRadius: '22px',
+        transform: 'translate3d(0, 0, 0) scale(1)',
+        offset: 0,
+        easing: 'cubic-bezier(0.16, 1, 0.3, 1)'
       },
       {
         left: `${toRect.left.toFixed(1)}px`,
         top: `${toRect.top.toFixed(1)}px`,
         width: `${toRect.width.toFixed(1)}px`,
         height: `${toRect.height.toFixed(1)}px`,
-        borderRadius: '24px'
+        borderRadius: '24px',
+        transform: 'translate3d(0, 1.5px, 0) scale(0.993)',
+        offset: 0.78,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)'
+      },
+      {
+        left: `${toRect.left.toFixed(1)}px`,
+        top: `${toRect.top.toFixed(1)}px`,
+        width: `${toRect.width.toFixed(1)}px`,
+        height: `${toRect.height.toFixed(1)}px`,
+        borderRadius: '24px',
+        transform: 'translate3d(0, 0, 0) scale(1)',
+        offset: 1
       }
     ],
-    { duration: durationMs, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' }
+    { duration: durationMs, easing: 'linear', fill: 'forwards' }
   );
   anim.finished.then(cleanup, cleanup);
   setTimeout(cleanup, durationMs + 50);
