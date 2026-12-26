@@ -977,12 +977,12 @@ export function flyGpuCardMorphStage(stage, {
         }
       };
       const fadeAnim = stage.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: 50,
+        duration: 35,
         easing: 'ease-out',
         fill: 'forwards'
       });
       fadeAnim.finished.then(doneFade, doneFade);
-      setTimeout(doneFade, 70);
+      setTimeout(doneFade, 55);
     } else {
       stage.remove();
       if (!callOnDoneBeforeFade) {

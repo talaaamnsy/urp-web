@@ -4356,7 +4356,7 @@ function bindFrontWalletCardEvents(root) {
         horizRect: r,
         vertRect: {
           left: r.left + (r.width - 224) / 2,
-          top: r.top + 54,
+          top: r.top + 66,
           width: 224,
           height: 344
         },
@@ -4384,7 +4384,7 @@ function bindFrontWalletCardEvents(root) {
       const curW = pullBaseRect.width + (224 - pullBaseRect.width) * shapeP;
       const curH = pullBaseRect.height + (344 - pullBaseRect.height) * p;
       const curCx = pullBaseRect.left + pullBaseRect.width / 2;
-      const curCy = pullBaseRect.top + p * 54 + curH / 2;
+      const curCy = pullBaseRect.top + p * 66 + curH / 2;
       const hOp = Math.max(0, 1 - shapeP * 2.2);
       const vOp = Math.max(0, Math.min(1, (shapeP - 0.42) / 0.52));
 
@@ -4458,6 +4458,7 @@ function bindFrontWalletCardEvents(root) {
         window.addEventListener('pointermove', onFrontPointerMove, true);
         window.addEventListener('pointerup', onFrontWindowEnd, true);
         window.addEventListener('pointercancel', onFrontWindowCancel, true);
+        window.addEventListener('touchcancel', onFrontWindowCancel, true);
         window.addEventListener('blur', onFrontWindowCancel);
       }
     });
@@ -4511,6 +4512,7 @@ function bindFrontWalletCardEvents(root) {
       window.removeEventListener('pointermove', onFrontPointerMove, true);
       window.removeEventListener('pointerup', onFrontWindowEnd, true);
       window.removeEventListener('pointercancel', onFrontWindowCancel, true);
+      window.removeEventListener('touchcancel', onFrontWindowCancel, true);
       window.removeEventListener('blur', onFrontWindowCancel);
     };
 
@@ -6531,6 +6533,7 @@ function bindCustomCardOverlayEvents(root) {
       window.removeEventListener('pointermove', onPushPointerMove, true);
       window.removeEventListener('pointerup', endPushBack, true);
       window.removeEventListener('pointercancel', cancelPushBack, true);
+      window.removeEventListener('touchcancel', cancelPushBack, true);
       window.removeEventListener('blur', cancelPushBack);
     };
 
@@ -6775,6 +6778,7 @@ function bindCustomCardOverlayEvents(root) {
         window.addEventListener('pointermove', onPushPointerMove, true);
         window.addEventListener('pointerup', endPushBack, true);
         window.addEventListener('pointercancel', cancelPushBack, true);
+        window.addEventListener('touchcancel', cancelPushBack, true);
         window.addEventListener('blur', cancelPushBack);
       }
     });

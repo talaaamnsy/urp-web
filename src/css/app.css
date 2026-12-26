@@ -10426,8 +10426,6 @@ html[data-theme="cream"] .urp-welcome-google-btn {
 }
 .cc-slate-vcard:not(.is-active) {
   opacity: 0.62;
-  content-visibility: auto;
-  contain-intrinsic-size: 224px 344px;
 }
 
 .urp-pull-scrim {
@@ -12430,8 +12428,8 @@ html[data-theme="cream"][data-nav-style="floating"][data-widget-style] .urp-shel
     rgba(36, 36, 42, 0.56) 46%,
     rgba(255, 255, 255, 0.08) 100%
   );
-  backdrop-filter: blur(32px) saturate(230%) brightness(1.06);
-  -webkit-backdrop-filter: blur(32px) saturate(230%) brightness(1.06);
+  backdrop-filter: blur(18px) saturate(180%) brightness(1.04);
+  -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(1.04);
   box-shadow:
     inset 0 1.5px 1px rgba(255, 255, 255, 0.34),
     inset 0 -1px 1px rgba(255, 255, 255, 0.10),
@@ -12591,8 +12589,8 @@ html[data-theme="cream"][data-widget-style] .urp-shell .tab-bar--five.urp-ios26-
     rgba(36, 36, 42, 0.54) 56%,
     rgba(255, 255, 255, 0.14) 100%
   ) !important;
-  backdrop-filter: blur(32px) saturate(230%) brightness(1.06);
-  -webkit-backdrop-filter: blur(32px) saturate(230%) brightness(1.06);
+  backdrop-filter: blur(18px) saturate(180%) brightness(1.04);
+  -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(1.04);
   contain: layout style;
   will-change: transform;
   box-shadow:
@@ -12635,8 +12633,8 @@ html[data-theme="cream"] .urp-ios26-pill {
     rgba(238, 242, 248, 0.52) 55%,
     rgba(255, 255, 255, 0.60) 100%
   );
-  backdrop-filter: blur(32px) saturate(210%);
-  -webkit-backdrop-filter: blur(32px) saturate(210%);
+  backdrop-filter: blur(18px) saturate(175%);
+  -webkit-backdrop-filter: blur(18px) saturate(175%);
   box-shadow:
     inset 0 1.5px 1px #ffffff,
     0 0 0 0.5px rgba(15, 23, 42, 0.11),
@@ -12702,8 +12700,8 @@ html[data-theme="cream"][data-widget-style] .urp-shell .tab-bar--five.urp-ios26-
     rgba(238, 242, 248, 0.52) 58%,
     rgba(255, 255, 255, 0.68) 100%
   ) !important;
-  backdrop-filter: blur(32px) saturate(210%);
-  -webkit-backdrop-filter: blur(32px) saturate(210%);
+  backdrop-filter: blur(18px) saturate(175%);
+  -webkit-backdrop-filter: blur(18px) saturate(175%);
   box-shadow:
     inset 0 1.5px 1px #ffffff,
     0 0 0 0.5px rgba(15, 23, 42, 0.11),
