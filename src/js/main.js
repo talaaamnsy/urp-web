@@ -4232,7 +4232,7 @@ function bindFrontWalletCardEvents(root) {
       if (backdropEl && typeof backdropEl.animate === 'function') {
         backdropEl.animate(
           [{ opacity: fromPulled ? Math.max(0.08, scrimStartOp) : 0 }, { opacity: 1 }],
-          { duration: Math.round(landingMs * 0.88), easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
+          { duration: Math.max(420, Math.round(landingMs * 0.96)), easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
         );
       }
       if (handedScrim?.remove) handedScrim.remove();
@@ -4240,17 +4240,17 @@ function bindFrontWalletCardEvents(root) {
       if (sheetEl && typeof sheetEl.animate === 'function') {
         sheetEl.animate(
           [
-            { opacity: 0, transform: 'translate3d(0, 26px, 0)' },
+            { opacity: 0, transform: 'translate3d(0, 18px, 0)' },
             { opacity: 1, transform: 'translate3d(0, 0, 0)' }
           ],
-          { duration: Math.round(landingMs * 0.90), easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
+          { duration: Math.max(440, Math.round(landingMs * 1.02)), easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
         );
       }
       [
-        ['.cc-sticky-chrome', Math.round(landingMs * 0.08), Math.round(landingMs * 0.68), -6],
-        ['.cc-slate-hero-name', Math.round(landingMs * 0.14), Math.round(landingMs * 0.70), 8],
-        ['.cc-slate-hero-sub', Math.round(landingMs * 0.18), Math.round(landingMs * 0.70), 8],
-        ['.cc-slate-bottom-dock', Math.round(landingMs * 0.18), Math.round(landingMs * 0.72), 12]
+        ['.cc-sticky-chrome', 60, 380, -4],
+        ['.cc-slate-hero-name', 95, 400, 8],
+        ['.cc-slate-hero-sub', 130, 400, 8],
+        ['.cc-slate-bottom-dock', 120, 440, 14]
       ].forEach(([sel, delay, dur, offsetY]) => {
         const el = sheetEl?.querySelector(sel);
         if (!el || typeof el.animate !== 'function') return;
@@ -4272,10 +4272,10 @@ function bindFrontWalletCardEvents(root) {
           const dir = idx < actIdx ? 1 : -1;
           el.animate(
             [
-              { opacity: 0, transform: `translate3d(${dir * 24}px, 0, 0) scale(0.94)` },
+              { opacity: 0, transform: `translate3d(${dir * 18}px, 0, 0) scale(0.96)` },
               { opacity: 0.62, transform: 'translate3d(0, 0, 0) scale(1)' }
             ],
-            { duration: Math.round(landingMs * 0.74), delay: Math.round(landingMs * 0.18), easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
+            { duration: 440, delay: 130, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
           );
         });
       }
@@ -6377,7 +6377,7 @@ function bindCustomCardOverlayEvents(root) {
     const wasSaved = Boolean(handoff?.saved);
     const startSheetOp = Number.isFinite(handoff?.startSheetOpacity) ? handoff.startSheetOpacity : 1;
     const startBackdropOp = Number.isFinite(handoff?.startBackdropOpacity) ? handoff.startBackdropOpacity : 1;
-    const landingMs = Number.isFinite(handoff?.landingMs) ? handoff.landingMs : 420;
+    const landingMs = Number.isFinite(handoff?.landingMs) ? handoff.landingMs : 460;
     if (!handoffProxy) removeAllCardMorphOverlays();
     const sheetEl = root.querySelector('#urp-custom-card-sheet');
     const backdropElRef = sheetEl?.closest('.sheet-backdrop') || null;

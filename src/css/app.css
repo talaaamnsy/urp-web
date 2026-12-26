@@ -5716,6 +5716,7 @@ html[data-theme="cream"] .theme-seg-btn.is-active {
   color: var(--wc-ink, #fff6fa);
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   justify-content: space-between;
   overflow: hidden;
   border: 1px solid var(--wc-border, rgba(255, 198, 222, 0.24));
@@ -7024,6 +7025,7 @@ html[data-theme="cream"] .urp-wallet-card {
 .home-combined-pane {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   justify-content: space-between;
   gap: 7px;
   min-width: 0;
@@ -10387,6 +10389,7 @@ html[data-theme="cream"] .urp-welcome-google-btn {
   box-shadow: 0 18px 36px rgba(0, 0, 0, 0.52), 0 3px 10px rgba(0, 0, 0, 0.32);
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   justify-content: space-between;
   text-align: left;
   color: var(--wc-ink, #f4f4f5);
@@ -10462,6 +10465,7 @@ html[data-theme="cream"] .urp-welcome-google-btn {
   pointer-events: none;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   justify-content: space-between;
   box-sizing: border-box;
   transform-origin: center center;
@@ -10507,6 +10511,7 @@ html[data-theme="cream"] .urp-welcome-google-btn {
 .cc-slate-vbot {
   position: relative;
   z-index: 1;
+  width: 100%;
 }
 
 .cc-slate-vtop {
@@ -10640,6 +10645,7 @@ html[data-theme="cream"] .urp-welcome-google-btn {
   padding: 6px;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   justify-content: space-between;
   opacity: 0.72;
   cursor: pointer;
@@ -13692,6 +13698,7 @@ html[data-theme="cream"] .home-overview-section .hw-cf-prog-fill {
   height: 100%;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   justify-content: space-between;
   min-width: 0;
   min-height: 0;
