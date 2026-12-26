@@ -7256,7 +7256,9 @@ function showStatusToast(message, kind = 'success', durationMs = 2300) {
 function applyThemeAttribute(themeMode = 'dark') {
   if (typeof document === 'undefined') return;
   const resolved = themeMode === 'light' || themeMode === 'cream' || themeMode === 'system' ? themeMode : 'dark';
-  document.documentElement.dataset.theme = resolved;
+  if (document.documentElement.dataset.theme !== resolved) {
+    document.documentElement.dataset.theme = resolved;
+  }
   let effective = resolved;
   if (effective === 'system' && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
     effective = window.matchMedia('(prefers-color-scheme: light)').matches ? 'system-light' : 'dark';
@@ -7270,7 +7272,9 @@ function applyThemeAttribute(themeMode = 'dark') {
           ? '#f2f2f7'
           : '#000000';
   const metaTheme = document.querySelector('meta[name="theme-color"]');
-  if (metaTheme) metaTheme.setAttribute('content', themeColor);
+  if (metaTheme && metaTheme.getAttribute('content') !== themeColor) {
+    metaTheme.setAttribute('content', themeColor);
+  }
 }
 
 function renderStatusToast() {

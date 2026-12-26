@@ -1120,6 +1120,7 @@ html[data-standalone="true"] .urp-shell,
   justify-content: space-between;
   padding: 11px 2px;
   min-height: 56px;
+  contain: layout style;
 }
 
 .tx-row:last-child {
@@ -10453,10 +10454,52 @@ html[data-theme="cream"] .urp-welcome-google-btn {
 .urp-pull-morph-proxy,
 .urp-morph-surface {
   contain: layout style paint;
-  will-change: transform, opacity;
+  will-change: left, top, width, height, border-radius, opacity;
   transform: translate3d(0, 0, 0);
   transform-origin: center center;
   box-shadow: 0 14px 28px rgba(0, 0, 0, 0.46);
+}
+
+.urp-morph-art-wrap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate3d(-50%, -50%, 0);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.urp-morph-layer-fixed {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate3d(-50%, -50%, 0);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  box-sizing: border-box;
+  pointer-events: none;
+  z-index: 1;
+  will-change: opacity;
+  color: var(--wc-ink, #fff6fa);
+}
+
+.urp-morph-layer-fixed.is-light-surface .wc-name,
+.urp-morph-layer-fixed.is-light-surface .wc-sub,
+.urp-morph-layer-fixed.is-light-surface .wc-bal-label,
+.urp-morph-layer-fixed.is-light-surface .wc-bal-val,
+.urp-morph-layer-fixed.is-light-surface .cc-slate-vtype,
+.urp-morph-layer-fixed.is-light-surface .cc-slate-vname,
+.urp-morph-layer-fixed.is-light-surface .cc-slate-vbal {
+  color: var(--wc-ink, #111827);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+.urp-morph-layer-fixed.is-light-surface .wc-icon-badge {
+  background: rgba(15, 23, 42, 0.09);
+  border-color: rgba(15, 23, 42, 0.14);
+  color: #111827;
 }
 
 .urp-morph-layer {
@@ -12445,8 +12488,8 @@ html[data-theme="cream"][data-nav-style="floating"][data-widget-style] .urp-shel
     rgba(36, 36, 42, 0.56) 46%,
     rgba(255, 255, 255, 0.08) 100%
   );
-  backdrop-filter: blur(18px) saturate(180%) brightness(1.04);
-  -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(1.04);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   box-shadow:
     inset 0 1.5px 1px rgba(255, 255, 255, 0.34),
     inset 0 -1px 1px rgba(255, 255, 255, 0.10),
@@ -12559,8 +12602,8 @@ html[data-theme="cream"][data-nav-style="floating"][data-widget-style] .urp-shel
     rgba(255, 255, 255, 0.03) 56%,
     rgba(255, 255, 255, 0.10) 100%
   );
-  backdrop-filter: blur(1.5px) saturate(200%) brightness(1.14);
-  -webkit-backdrop-filter: blur(1.5px) saturate(200%) brightness(1.14);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   box-shadow:
     inset 0 1.5px 1.5px rgba(255, 255, 255, 0.94),
     inset 0 -1.5px 2px rgba(255, 255, 255, 0.36),
@@ -12606,8 +12649,8 @@ html[data-theme="cream"][data-widget-style] .urp-shell .tab-bar--five.urp-ios26-
     rgba(36, 36, 42, 0.54) 56%,
     rgba(255, 255, 255, 0.14) 100%
   ) !important;
-  backdrop-filter: blur(18px) saturate(180%) brightness(1.04);
-  -webkit-backdrop-filter: blur(18px) saturate(180%) brightness(1.04);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   contain: layout style;
   will-change: transform;
   box-shadow:
@@ -12650,8 +12693,8 @@ html[data-theme="cream"] .urp-ios26-pill {
     rgba(238, 242, 248, 0.52) 55%,
     rgba(255, 255, 255, 0.60) 100%
   );
-  backdrop-filter: blur(18px) saturate(175%);
-  -webkit-backdrop-filter: blur(18px) saturate(175%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   box-shadow:
     inset 0 1.5px 1px #ffffff,
     0 0 0 0.5px rgba(15, 23, 42, 0.11),
@@ -12695,8 +12738,8 @@ html[data-theme="cream"] .urp-ios26-pill.is-dragging .urp-ios26-thumb {
     rgba(255, 255, 255, 0.04) 55%,
     rgba(255, 255, 255, 0.24) 100%
   );
-  backdrop-filter: blur(1.5px) saturate(195%) brightness(1.04);
-  -webkit-backdrop-filter: blur(1.5px) saturate(195%) brightness(1.04);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   box-shadow:
     inset 0 1.5px 1.5px #ffffff,
     inset 0 -1.5px 2px rgba(255, 255, 255, 0.90),
@@ -12717,8 +12760,8 @@ html[data-theme="cream"][data-widget-style] .urp-shell .tab-bar--five.urp-ios26-
     rgba(238, 242, 248, 0.52) 58%,
     rgba(255, 255, 255, 0.68) 100%
   ) !important;
-  backdrop-filter: blur(18px) saturate(175%);
-  -webkit-backdrop-filter: blur(18px) saturate(175%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   box-shadow:
     inset 0 1.5px 1px #ffffff,
     0 0 0 0.5px rgba(15, 23, 42, 0.11),

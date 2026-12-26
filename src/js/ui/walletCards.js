@@ -842,18 +842,13 @@ export function renderCardStyleArtwork(styleId, opts = {}) {
   if (id === 'pink-noise') {
     return `
       <svg class="wc-art" viewBox="0 0 360 216" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <filter id="urp-pink-grain" x="0%" y="0%" width="100%" height="100%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.88" numOctaves="2" stitchTiles="stitch"/>
-            <feColorMatrix type="saturate" values="0.2"/>
-          </filter>
-        </defs>
-        <rect width="360" height="216" filter="url(#urp-pink-grain)" opacity="0.17"/>
         <path d="M0 156 Q 120 132, 240 164 T 360 148 L 360 216 L 0 216 Z" fill="currentColor" opacity="0.06"/>
         <circle cx="294" cy="44" r="1.8" fill="currentColor" opacity="0.34"/>
         <circle cx="318" cy="68" r="1.4" fill="#ec4899" opacity="0.4"/>
         <circle cx="272" cy="92" r="2" fill="#f472b6" opacity="0.36"/>
         <circle cx="334" cy="122" r="1.5" fill="currentColor" opacity="0.3"/>
+        <circle cx="248" cy="58" r="1.1" fill="currentColor" opacity="0.22"/>
+        <circle cx="308" cy="112" r="1.2" fill="#f472b6" opacity="0.26"/>
       </svg>
     `;
   }
