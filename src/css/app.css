@@ -10450,24 +10450,13 @@ html[data-theme="cream"] .urp-welcome-google-btn {
   will-change: opacity;
 }
 
-.urp-morph-shadow {
-  position: fixed;
-  z-index: 0;
-  margin: 0;
-  pointer-events: none;
-  transform-origin: center center;
-  will-change: transform, opacity;
-  contain: layout style paint;
-  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.54), 0 2px 8px rgba(0, 0, 0, 0.36);
-}
-
 .urp-pull-morph-proxy,
 .urp-morph-surface {
   contain: layout style paint;
-  will-change: transform, clip-path, opacity;
+  will-change: transform, opacity;
   transform: translate3d(0, 0, 0);
   transform-origin: center center;
-  box-shadow: none;
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.46);
 }
 
 .urp-morph-layer {
@@ -10479,10 +10468,21 @@ html[data-theme="cream"] .urp-welcome-google-btn {
   align-items: stretch;
   justify-content: space-between;
   box-sizing: border-box;
+  overflow: hidden;
   transform-origin: center center;
   will-change: transform, opacity;
   contain: layout style paint;
   color: var(--wc-ink, #fff6fa);
+}
+
+.urp-morph-layer-inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 
 .urp-morph-layer.is-light-surface .wc-name,

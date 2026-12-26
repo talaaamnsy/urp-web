@@ -4232,7 +4232,7 @@ function bindFrontWalletCardEvents(root) {
       if (backdropEl && typeof backdropEl.animate === 'function') {
         backdropEl.animate(
           [{ opacity: fromPulled ? Math.max(0.08, scrimStartOp) : 0 }, { opacity: 1 }],
-          { duration: Math.max(420, Math.round(landingMs * 0.96)), easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
+          { duration: Math.max(380, landingMs), easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
         );
       }
       if (handedScrim?.remove) handedScrim.remove();
@@ -4240,44 +4240,11 @@ function bindFrontWalletCardEvents(root) {
       if (sheetEl && typeof sheetEl.animate === 'function') {
         sheetEl.animate(
           [
-            { opacity: 0, transform: 'translate3d(0, 18px, 0)' },
+            { opacity: 0, transform: 'translate3d(0, 14px, 0)' },
             { opacity: 1, transform: 'translate3d(0, 0, 0)' }
           ],
-          { duration: Math.max(440, Math.round(landingMs * 1.02)), easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
+          { duration: Math.max(400, landingMs), easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
         );
-      }
-      [
-        ['.cc-sticky-chrome', 60, 380, -4],
-        ['.cc-slate-hero-name', 95, 400, 8],
-        ['.cc-slate-hero-sub', 130, 400, 8],
-        ['.cc-slate-bottom-dock', 120, 440, 14]
-      ].forEach(([sel, delay, dur, offsetY]) => {
-        const el = sheetEl?.querySelector(sel);
-        if (!el || typeof el.animate !== 'function') return;
-        el.animate(
-          [
-            { opacity: 0, transform: `translate3d(0, ${offsetY}px, 0)` },
-            { opacity: 1, transform: 'translate3d(0, 0, 0)' }
-          ],
-          { duration: dur, delay, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
-        );
-      });
-
-      if (track && activeVcard) {
-        const vcards = Array.from(track.querySelectorAll('.cc-slate-vcard'));
-        const actIdx = vcards.indexOf(activeVcard);
-        vcards.forEach((el, idx) => {
-          if (el === activeVcard || typeof el.animate !== 'function') return;
-          if (actIdx >= 0 && Math.abs(idx - actIdx) > 2) return;
-          const dir = idx < actIdx ? 1 : -1;
-          el.animate(
-            [
-              { opacity: 0, transform: `translate3d(${dir * 18}px, 0, 0) scale(0.96)` },
-              { opacity: 0.62, transform: 'translate3d(0, 0, 0) scale(1)' }
-            ],
-            { duration: 440, delay: 130, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' }
-          );
-        });
       }
 
       if (activeVcard && toRect && toRect.width > 0 && toRect.height > 0) {
