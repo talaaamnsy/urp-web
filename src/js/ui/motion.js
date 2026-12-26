@@ -594,7 +594,19 @@ export function removeAllCardMorphOverlays(doc = typeof document !== 'undefined'
   });
 }
 
-function buildMorphCardSurface(sourceEl, baseRect, radiusPx, doc) {
+function cloneCardArtInto(sourceEl, targetBox, doc) {
+  const artNode = sourceEl?.querySelector?.('.wc-art');
+  if (!artNode || typeof artNode.cloneNode !== 'function') return;
+  const artClone = artNode.cloneNode(true);
+  if (artClone.style) {
+    artClone.style.objectFit = artClone.classList?.contains('wc-art-photo') ? 'cover' : 'fill';
+    artClone.style.width = '100%';
+    artClone.style.height = '100%';
+  }
+  targetBox.appendChild(artClone);
+}
+
+function buildMorphCardSurface(sourceEl, maxW, maxH, baseCx, baseCy, doc, horizEl, vertEl, hRect, vRect, initialKind) {
   const styleTokens = Array.from(sourceEl?.classList || []).filter(
     (c) => c.startsWith('wc-style-') || c === 'has-custom-surface' || c === 'is-light-surface'
   );
@@ -602,42 +614,72 @@ function buildMorphCardSurface(sourceEl, baseRect, radiusPx, doc) {
   surface.className = ['urp-wallet-card', ...styleTokens, 'urp-pull-morph-proxy', 'urp-morph-surface'].join(' ');
   const surfStyle = sourceEl?.getAttribute?.('style') || '';
   if (surfStyle) surface.setAttribute('style', surfStyle);
+  const surfLeft = baseCx - maxW / 2;
+  const surfTop = baseCy - maxH / 2;
+  const initRect = initialKind === 'vert' ? vRect : hRect;
+  const initRadius = initialKind === 'vert' ? 24 : 22;
+  const padX = Math.max(0, (maxW - initRect.width) / 2);
+  const padY = Math.max(0, (maxH - initRect.height) / 2);
+
   Object.assign(surface.style, {
     position: 'fixed',
     zIndex: '1',
-    left: `${baseRect.left.toFixed(1)}px`,
-    top: `${baseRect.top.toFixed(1)}px`,
-    width: `${baseRect.width.toFixed(1)}px`,
-    height: `${baseRect.height.toFixed(1)}px`,
+    left: `${surfLeft.toFixed(1)}px`,
+    top: `${surfTop.toFixed(1)}px`,
+    width: `${maxW.toFixed(1)}px`,
+    height: `${maxH.toFixed(1)}px`,
     margin: '0',
     padding: '0',
-    borderRadius: `${radiusPx}px`,
+    border: 'none',
+    borderRadius: `${initRadius}px`,
     pointerEvents: 'none',
     overflow: 'hidden',
     transition: 'none',
     transformOrigin: 'center center',
-    transform: 'translate3d(0, 0, 0) scale3d(1, 1, 1)',
+    transform: 'translate3d(0, 0, 0)',
+    clipPath: `inset(${padY.toFixed(1)}px ${padX.toFixed(1)}px ${padY.toFixed(1)}px ${padX.toFixed(1)}px round ${initRadius}px)`,
+    webkitClipPath: `inset(${padY.toFixed(1)}px ${padX.toFixed(1)}px ${padY.toFixed(1)}px ${padX.toFixed(1)}px round ${initRadius}px)`,
     opacity: '1',
     boxSizing: 'border-box'
   });
 
-  const artNode = sourceEl?.querySelector?.('.wc-art');
-  if (artNode && typeof artNode.cloneNode === 'function') {
-    const artClone = artNode.cloneNode(true);
-    if (artClone.style) {
-      artClone.style.objectFit = artClone.classList?.contains('wc-art-photo') ? 'cover' : 'fill';
-      artClone.style.width = '100%';
-      artClone.style.height = '100%';
-    }
-    surface.appendChild(artClone);
-  }
-  return surface;
+  // Un-squashed horizontal artwork layer (exact horiz dims, centered)
+  const hArtWrap = doc.createElement('div');
+  Object.assign(hArtWrap.style, {
+    position: 'absolute',
+    left: '50%',
+    top: '50%',
+    width: `${hRect.width.toFixed(1)}px`,
+    height: `${hRect.height.toFixed(1)}px`,
+    transform: 'translate3d(-50%, -50%, 0)',
+    pointerEvents: 'none',
+    opacity: initialKind === 'horiz' ? '1' : '0',
+    willChange: 'opacity'
+  });
+  cloneCardArtInto(horizEl || sourceEl, hArtWrap, doc);
+
+  // Un-squashed vertical artwork layer (exact vert dims, centered -> never gepeng!)
+  const vArtWrap = doc.createElement('div');
+  Object.assign(vArtWrap.style, {
+    position: 'absolute',
+    left: '50%',
+    top: '50%',
+    width: `${vRect.width.toFixed(1)}px`,
+    height: `${vRect.height.toFixed(1)}px`,
+    transform: 'translate3d(-50%, -50%, 0)',
+    pointerEvents: 'none',
+    opacity: initialKind === 'vert' ? '1' : '0',
+    willChange: 'opacity'
+  });
+  cloneCardArtInto(vertEl || sourceEl, vArtWrap, doc);
+
+  surface.append(hArtWrap, vArtWrap);
+  return { surface, hArtWrap, vArtWrap };
 }
 
 /**
- * Pure-GPU compositor morph stage (transform + opacity ONLY, zero layout/paint per frame).
- * Surface scales cleanly via GPU scale3d while horizontal & vertical typography layers
- * glide independently with uniform scale so text/icons never squash or reflow.
+ * Pure-GPU compositor morph stage (transform + clip-path + opacity ONLY).
+ * Zero layout reflow and zero artwork stretching/gepeng at any aspect ratio.
  */
 export function createGpuCardMorphStage({
   fromEl = null,
@@ -661,15 +703,41 @@ export function createGpuCardMorphStage({
         height: 344
       };
 
+  const maxW = Math.max(hRect.width, vRect.width);
+  const maxH = Math.max(hRect.height, vRect.height);
   const baseRect = initialKind === 'vert' ? vRect : hRect;
   const baseCx = baseRect.left + baseRect.width / 2;
   const baseCy = baseRect.top + baseRect.height / 2;
-  const radiusPx = initialKind === 'vert' ? 24 : 22;
+  const initRadius = initialKind === 'vert' ? 24 : 22;
 
   const stage = doc.createElement('div');
   stage.className = 'urp-morph-stage';
   const surfaceSource = fromEl || (initialKind === 'vert' ? vertEl : horizEl);
-  const surface = buildMorphCardSurface(surfaceSource, baseRect, radiusPx, doc);
+
+  const shadowPlate = doc.createElement('div');
+  shadowPlate.className = 'urp-morph-shadow';
+  Object.assign(shadowPlate.style, {
+    left: `${baseRect.left.toFixed(1)}px`,
+    top: `${baseRect.top.toFixed(1)}px`,
+    width: `${baseRect.width.toFixed(1)}px`,
+    height: `${baseRect.height.toFixed(1)}px`,
+    borderRadius: `${initRadius}px`,
+    transform: 'translate3d(0, 0, 0) scale3d(1, 1, 1)'
+  });
+
+  const { surface, hArtWrap, vArtWrap } = buildMorphCardSurface(
+    surfaceSource,
+    maxW,
+    maxH,
+    baseCx,
+    baseCy,
+    doc,
+    horizEl,
+    vertEl,
+    hRect,
+    vRect,
+    initialKind
+  );
 
   const isLight = Boolean(surfaceSource?.classList?.contains('is-light-surface'));
   const inkStyle = surfaceSource?.getAttribute?.('style') || '';
@@ -762,11 +830,16 @@ export function createGpuCardMorphStage({
     vLayer.append(vTopRow, vMidRow, vBotRow);
   }
 
-  stage.append(surface, hLayer, vLayer);
+  stage.append(shadowPlate, surface, hLayer, vLayer);
   stage._morph = {
+    shadowPlate,
     surface,
+    hArtWrap,
+    vArtWrap,
     hLayer,
     vLayer,
+    maxW,
+    maxH,
     surfaceBase: { cx: baseCx, cy: baseCy, width: baseRect.width, height: baseRect.height },
     horizBase: { cx: baseCx, cy: baseCy, width: hRect.width, height: hRect.height },
     vertBase: { cx: baseCx, cy: baseCy, width: vRect.width, height: vRect.height },
@@ -775,6 +848,7 @@ export function createGpuCardMorphStage({
       cy: baseCy,
       width: baseRect.width,
       height: baseRect.height,
+      radius: initRadius,
       hOp: initialKind === 'horiz' ? 1 : 0,
       vOp: initialKind === 'vert' ? 1 : 0,
       hScale: initialKind === 'horiz' ? 1 : Math.min(1, baseRect.width / hRect.width),
@@ -786,7 +860,7 @@ export function createGpuCardMorphStage({
 }
 
 /**
- * 1:1 scrubbed pure-GPU update (writes ONLY transform & opacity -> 0 layout, 0 paint).
+ * 1:1 scrubbed pure-GPU update (transform + clip-path + opacity -> 0 layout, 0 artwork distortion).
  */
 export function updateGpuCardMorphStage(stage, { cx, cy, width, height, hOp, vOp }) {
   const m = stage?._morph;
@@ -795,7 +869,20 @@ export function updateGpuCardMorphStage(stage, { cx, cy, width, height, hOp, vOp
   const dy = cy - m.surfaceBase.cy;
   const sx = Math.max(0.2, width / m.surfaceBase.width);
   const sy = Math.max(0.2, height / m.surfaceBase.height);
-  m.surface.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale3d(${sx.toFixed(4)}, ${sy.toFixed(4)}, 1)`;
+  m.shadowPlate.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale3d(${sx.toFixed(4)}, ${sy.toFixed(4)}, 1)`;
+
+  const padX = Math.max(0, (m.maxW - width) / 2);
+  const padY = Math.max(0, (m.maxH - height) / 2);
+  const ratio = Math.max(0, Math.min(1, (height - m.horizBase.height) / Math.max(1, m.vertBase.height - m.horizBase.height)));
+  const radius = 22 + 2 * ratio;
+  const clipStr = `inset(${padY.toFixed(1)}px ${padX.toFixed(1)}px ${padY.toFixed(1)}px ${padX.toFixed(1)}px round ${radius.toFixed(1)}px)`;
+  m.surface.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+  m.surface.style.clipPath = clipStr;
+  m.surface.style.webkitClipPath = clipStr;
+
+  const artBlend = Math.max(0, Math.min(1, (ratio - 0.15) / 0.70));
+  m.hArtWrap.style.opacity = (1 - artBlend).toFixed(3);
+  m.vArtWrap.style.opacity = artBlend.toFixed(3);
 
   const hDx = cx - m.horizBase.cx;
   const hDy = cy - m.horizBase.cy;
@@ -809,11 +896,11 @@ export function updateGpuCardMorphStage(stage, { cx, cy, width, height, hOp, vOp
   m.vLayer.style.transform = `translate3d(${vDx.toFixed(1)}px, ${vDy.toFixed(1)}px, 0) scale3d(${vScale.toFixed(4)}, ${vScale.toFixed(4)}, 1)`;
   m.vLayer.style.opacity = vOp.toFixed(3);
 
-  m.current = { cx, cy, width, height, hOp, vOp, hScale, vScale };
+  m.current = { cx, cy, width, height, radius, hOp, vOp, hScale, vScale };
 }
 
 /**
- * Hardware-accelerated WAAPI flight to exact target rect (100% transform + opacity, lands at scale3d(1,1,1)).
+ * Hardware-accelerated WAAPI flight to exact target rect (100% transform + clip-path + opacity).
  */
 export function flyGpuCardMorphStage(stage, {
   toRect = null,
@@ -838,25 +925,76 @@ export function flyGpuCardMorphStage(stage, {
   const cur = m.current;
   const toCx = toRect.left + toRect.width / 2;
   const toCy = toRect.top + toRect.height / 2;
-  const endRadius = targetKind === 'vert' ? '24px' : '22px';
+  const endRadius = targetKind === 'vert' ? 24 : 22;
+  const startDx = cur.cx - toCx;
+  const startDy = cur.cy - toCy;
+  const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
-  // Rebase surface ONCE to exact target dimensions so landing is pixel-exact scale3d(1,1,1)
-  Object.assign(m.surface.style, {
+  // Rebase shadow plate
+  Object.assign(m.shadowPlate.style, {
     left: `${toRect.left.toFixed(1)}px`,
     top: `${toRect.top.toFixed(1)}px`,
     width: `${toRect.width.toFixed(1)}px`,
     height: `${toRect.height.toFixed(1)}px`,
-    borderRadius: endRadius,
+    borderRadius: `${endRadius}px`,
     transform: ''
   });
-  const startDx = cur.cx - toCx;
-  const startDy = cur.cy - toCy;
   const startSx = Math.max(0.2, cur.width / toRect.width);
   const startSy = Math.max(0.2, cur.height / toRect.height);
+  m.shadowPlate.animate(
+    [
+      { transform: `translate3d(${startDx.toFixed(1)}px, ${startDy.toFixed(1)}px, 0) scale3d(${startSx.toFixed(4)}, ${startSy.toFixed(4)}, 1)` },
+      { transform: 'translate3d(0, 0, 0) scale3d(1, 1, 1)' }
+    ],
+    { duration: durationMs, easing: ease, fill: 'forwards' }
+  );
 
-  // Rebase hLayer & vLayer ONCE to center on target (zero layout during animation)
-  const hEndW = targetKind === 'horiz' ? toRect.width : m.horizBase.width;
-  const hEndH = targetKind === 'horiz' ? toRect.height : m.horizBase.height;
+  // Rebase un-squashed surface ONCE to center on target
+  const surfLeft = toCx - m.maxW / 2;
+  const surfTop = toCy - m.maxH / 2;
+  const startPadX = Math.max(0, (m.maxW - cur.width) / 2);
+  const startPadY = Math.max(0, (m.maxH - cur.height) / 2);
+  const endPadX = Math.max(0, (m.maxW - toRect.width) / 2);
+  const endPadY = Math.max(0, (m.maxH - toRect.height) / 2);
+  const startClip = `inset(${startPadY.toFixed(1)}px ${startPadX.toFixed(1)}px ${startPadY.toFixed(1)}px ${startPadX.toFixed(1)}px round ${(cur.radius || 23).toFixed(1)}px)`;
+  const endClip = `inset(${endPadY.toFixed(1)}px ${endPadX.toFixed(1)}px ${endPadY.toFixed(1)}px ${endPadX.toFixed(1)}px round ${endRadius}px)`;
+  Object.assign(m.surface.style, {
+    left: `${surfLeft.toFixed(1)}px`,
+    top: `${surfTop.toFixed(1)}px`,
+    transform: '',
+    clipPath: endClip,
+    webkitClipPath: endClip
+  });
+
+  const surfAnim = m.surface.animate(
+    [
+      { transform: `translate3d(${startDx.toFixed(1)}px, ${startDy.toFixed(1)}px, 0)`, clipPath: startClip },
+      { transform: 'translate3d(0, 0, 0)', clipPath: endClip }
+    ],
+    { duration: durationMs, easing: ease, fill: 'forwards' }
+  );
+
+  const toHoriz = targetKind === 'horiz';
+  if (typeof m.hArtWrap.animate === 'function') {
+    const curHOp = parseFloat(m.hArtWrap.style.opacity || '0');
+    m.hArtWrap.animate([{ opacity: curHOp }, { opacity: toHoriz ? 1 : 0 }], {
+      duration: Math.round(durationMs * 0.72),
+      easing: ease,
+      fill: 'forwards'
+    });
+  }
+  if (typeof m.vArtWrap.animate === 'function') {
+    const curVOp = parseFloat(m.vArtWrap.style.opacity || '0');
+    m.vArtWrap.animate([{ opacity: curVOp }, { opacity: toHoriz ? 0 : 1 }], {
+      duration: Math.round(durationMs * 0.72),
+      easing: ease,
+      fill: 'forwards'
+    });
+  }
+
+  // Rebase hLayer & vLayer ONCE to center on target
+  const hEndW = toHoriz ? toRect.width : m.horizBase.width;
+  const hEndH = toHoriz ? toRect.height : m.horizBase.height;
   Object.assign(m.hLayer.style, {
     left: `${(toCx - hEndW / 2).toFixed(1)}px`,
     top: `${(toCy - hEndH / 2).toFixed(1)}px`,
@@ -864,8 +1002,8 @@ export function flyGpuCardMorphStage(stage, {
     height: `${hEndH.toFixed(1)}px`,
     transform: ''
   });
-  const vEndW = targetKind === 'vert' ? toRect.width : m.vertBase.width;
-  const vEndH = targetKind === 'vert' ? toRect.height : m.vertBase.height;
+  const vEndW = !toHoriz ? toRect.width : m.vertBase.width;
+  const vEndH = !toHoriz ? toRect.height : m.vertBase.height;
   Object.assign(m.vLayer.style, {
     left: `${(toCx - vEndW / 2).toFixed(1)}px`,
     top: `${(toCy - vEndH / 2).toFixed(1)}px`,
@@ -874,16 +1012,6 @@ export function flyGpuCardMorphStage(stage, {
     transform: ''
   });
 
-  const ease = 'cubic-bezier(0.22, 1, 0.36, 1)';
-  const surfAnim = m.surface.animate(
-    [
-      { transform: `translate3d(${startDx.toFixed(1)}px, ${startDy.toFixed(1)}px, 0) scale3d(${startSx.toFixed(4)}, ${startSy.toFixed(4)}, 1)` },
-      { transform: 'translate3d(0, 0, 0) scale3d(1, 1, 1)' }
-    ],
-    { duration: durationMs, easing: ease, fill: 'forwards' }
-  );
-
-  const toHoriz = targetKind === 'horiz';
   const hEndScale = toHoriz ? 1 : 0.84;
   const vEndScale = toHoriz ? 0.84 : 1;
 

@@ -10450,13 +10450,24 @@ html[data-theme="cream"] .urp-welcome-google-btn {
   will-change: opacity;
 }
 
+.urp-morph-shadow {
+  position: fixed;
+  z-index: 0;
+  margin: 0;
+  pointer-events: none;
+  transform-origin: center center;
+  will-change: transform, opacity;
+  contain: layout style paint;
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.54), 0 2px 8px rgba(0, 0, 0, 0.36);
+}
+
 .urp-pull-morph-proxy,
 .urp-morph-surface {
   contain: layout style paint;
-  will-change: transform, opacity;
+  will-change: transform, clip-path, opacity;
   transform: translate3d(0, 0, 0);
   transform-origin: center center;
-  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.54), 0 2px 8px rgba(0, 0, 0, 0.36);
+  box-shadow: none;
 }
 
 .urp-morph-layer {
